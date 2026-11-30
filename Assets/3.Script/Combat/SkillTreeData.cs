@@ -38,7 +38,7 @@ public class SkillTreeData : ScriptableObject
         N(SkillId.EnchantDraw, "각성 발도", "각성(R) 중 Q: 각성 시간을 떼어 그동안 비용 없이 발도 자세를 연달아 쓴다.", 2, 0, SkillId.StanceMarks),
         N(SkillId.ChargeLevel3, "뇌기 집중", "우클릭을 누르고 버티는 동안 모이는 뇌기가 1.5배 빨라진다. (전투 중에만, 맞으면 끊김)", 1, 1), // 섬격 삭제 → 뇌기 집중 강화
         // [변경] 검술: 뇌신 강림(R) 세분화 — 처음엔 강림만, 지속 → 뇌신참 → 연쇄 순으로 강해짐
-        N(SkillId.EnchantDuration, "뇌신 지속", "뇌신 강림(R) 시간이 3초 늘어난다. (6초 → 9초)", 1, 1),
+        N(SkillId.EnchantDuration, "뇌신 지속", "뇌신 강림(R) 시간이 3초 늘어난다. (10초 → 13초)", 1, 1), // [변경] 프리팹 실제 값(avatarDuration 10) 기준
         N(SkillId.EnchantFinisher, "뇌신참", "뇌신 강림 중 R을 한 번 더: 칼에 번개를 모아 거대한 검기를 날리고 강림을 끝낸다.\n강림 중 많이 맞힐수록 피해 · 체간이 커진다. (끝날 때 방전은 없음)", 2, 1, SkillId.EnchantDuration),
         N(SkillId.EnchantChain, "연쇄 뇌격", "뇌신 강림 중 평타가 맞으면 번개가 튀는 적이 2명에서 4명으로 늘어난다.", 2, 1, SkillId.EnchantFinisher),
         N(SkillId.KanpaSmash, "뇌락", "역뢰 성공 직후 우클릭: 뛰어올라 내려찍어 주변을 경직시키고 낙뢰를 떨어뜨린다.", 1, 2), // 용어 교체 (간파 → 역뢰)
