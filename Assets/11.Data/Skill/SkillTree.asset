@@ -63,7 +63,9 @@ MonoBehaviour:
     preview: {fileID: 32900000, guid: 2b592042bbc52b04f87c5b743a415a3f, type: 3}
   - id: 6
     displayName: "\uB1CC\uAE30 \uC9D1\uC911"
-    description: "\uC6B0\uD074\uB9AD\uC744 \uB204\uB974\uACE0 \uBC84\uD2F0\uB294 \uB3D9\uC548 \uBAA8\uC774\uB294 \uB1CC\uAE30\uAC00 1.5\uBC30 \uBE68\uB77C\uC9C4\uB2E4. (\uC804\uD22C \uC911\uC5D0\uB9CC, \uB9DE\uC73C\uBA74 \uB04A\uAE40)"
+    description: "\uC6B0\uD074\uB9AD\uC744 \uB204\uB974\uACE0 \uBC84\uD2F0\uB294
+      \uB3D9\uC548 \uBAA8\uC774\uB294 \uB1CC\uAE30\uAC00 1.5\uBC30 \uBE68\uB77C\uC9C4\uB2E4.
+      (\uC804\uD22C \uC911\uC5D0\uB9CC, \uB9DE\uC73C\uBA74 \uB04A\uAE40)"
     cost: 1
     tab: 0
     branch: 1
@@ -156,3 +158,50 @@ MonoBehaviour:
     branch: 0
     requires: 0e000000
     preview: {fileID: 32900000, guid: 3c600676bf0240e4aa570360dab7ccc4, type: 3}
+  - id: 16
+    displayName: "\uB1CC\uC2E0 \uC9C0\uC18D"
+    description: "\uB1CC\uC2E0 \uAC15\uB9BC(R) \uC2DC\uAC04\uC774 3\uCD08 \uB298\uC5B4\uB09C\uB2E4.
+      (10\uCD08 \u2192 13\uCD08)"
+    cost: 1
+    tab: 0
+    branch: 1
+    requires: 
+    preview: {fileID: 32900000, guid: 1c019518042dcea488ed8c8c8122703e, type: 3}
+  - id: 17
+    displayName: "\uB1CC\uC2E0\uCC38"
+    description: "\uB1CC\uC2E0 \uAC15\uB9BC \uC911 R\uC744 \uD55C \uBC88 \uB354:
+      \uCE7C\uC5D0 \uBC88\uAC1C\uB97C \uBAA8\uC544 \uAC70\uB300\uD55C \uAC80\uAE30\uB97C
+      \uB0A0\uB9AC\uACE0 \uAC15\uB9BC\uC744 \uB05D\uB0B8\uB2E4.\n\uAC15\uB9BC \uC911
+      \uB9CE\uC774 \uB9DE\uD790\uC218\uB85D \uD53C\uD574 \xB7 \uCCB4\uAC04\uC774
+      \uCEE4\uC9C4\uB2E4. (\uB05D\uB0A0 \uB54C \uBC29\uC804\uC740 \uC5C6\uC74C)"
+    cost: 2
+    tab: 0
+    branch: 1
+    requires: 10000000
+    preview: {fileID: 32900000, guid: 87686a3df7648034bab1abed054790f8, type: 3}
+  - id: 18
+    displayName: "\uC5F0\uC1C4 \uB1CC\uACA9"
+    description: "\uB1CC\uC2E0 \uAC15\uB9BC \uC911 \uD3C9\uD0C0\uAC00 \uB9DE\uC73C\uBA74
+      \uBC88\uAC1C\uAC00 \uD280\uB294 \uC801\uC774 2\uBA85\uC5D0\uC11C 4\uBA85\uC73C\uB85C
+      \uB298\uC5B4\uB09C\uB2E4."
+    cost: 2
+    tab: 0
+    branch: 1
+    requires: 11000000
+    preview: {fileID: 32900000, guid: c03e81604cec3114597dd4ff27083907, type: 3}
+  - id: 19
+    displayName: "\uCCB4\uB825 \uB2E8\uB828 \u2162"
+    description: "\uCD5C\uB300 \uCCB4\uB825\uC774 25 \uB354 \uB298\uC5B4\uB09C\uB2E4."
+    cost: 3
+    tab: 1
+    branch: 0
+    requires: 0a000000
+    preview: {fileID: 0}
+  - id: 20
+    displayName: "\uB1CC\uAE30 \uD655\uC7A5 \u2162"
+    description: "\uB1CC\uAE30 \uCE78\uC774 \uD558\uB098 \uB354 \uB298\uC5B4\uB09C\uB2E4."
+    cost: 3
+    tab: 1
+    branch: 1
+    requires: 0c000000
+    preview: {fileID: 0}

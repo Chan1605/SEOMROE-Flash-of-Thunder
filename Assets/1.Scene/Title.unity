@@ -397,14 +397,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TitleScreen
   titleFont: {fileID: 12800000, guid: 3117e2d6251c9154fb4945680a341259, type: 3}
   bodyFont: {fileID: 12800000, guid: ca81aa27ea10c624487ee1849d77e491, type: 3}
-  settings: {fileID: 2136826680}
   logoFont: {fileID: 12800000, guid: fd37ada1269842169033f419dc3e8d1f, type: 3}
   subtitleFont: {fileID: 12800000, guid: a5285cc2ccc24cc0b731bc00c10a47c6, type: 3}
+  settings: {fileID: 2136826680}
   characterSource: {fileID: 1391606783692858250, guid: 028fc801622cbcf43ac5ff5a768f8486, type: 3}
+  characterYaw: 215
+  idleState: Skill_Stance
+  releaseState: Skill_Release
   bgm: {fileID: 0}
+  thunderClips: []
+  thunderVolume: 0.8
   tutorialScene: Tutorial
   mainScene: InGame
   trainingScene: Training
+  villageScene: Village
   accent: {r: 0.95, g: 0.8, b: 0.45, a: 1}
   bolt: {r: 0.62, g: 0.82, b: 1, a: 1}
   flashInterval: {x: 5, y: 10}
