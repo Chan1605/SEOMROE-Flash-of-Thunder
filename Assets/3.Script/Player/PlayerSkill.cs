@@ -32,7 +32,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     [SerializeField] float stanceCutAngle = 8f;
     [SerializeField] float stanceCutHold = 0.15f;      // 선이 그어진 뒤 최소 대기 (그 뒤 칼이 들어가는 순간 갈라짐)
     [SerializeField] float stanceCutSheatheAt = 0.5f;  // 납도 모션의 이 지점 = 칼이 들어감 (천뢰일섬과 같은 값)
-    // [변경] 발도 자세 흑백 (차징 화면 + 마무리 화면 베기 둘 다)은 ESC · 타이틀 설정 GAMEPLAY > Draw Stance B&W (저장됨)
+    // 발도 자세 흑백 (차징 화면 + 마무리 화면 베기 둘 다)은 ESC · 타이틀 설정 GAMEPLAY > Draw Stance B&W (저장됨)
     public bool StanceMonochrome => GameSettings.StanceMonochrome;
     bool cutPending; // 화면 베기가 갈라지기 전까지 일괄 피해를 미룸
     [SerializeField] bool sheatheOnLand = true;  // 마지막 돌진이 끝나자마자 납도 → 칼이 들어가는 순간 일괄 낙뢰 (허공 베기 모션 없음)
@@ -86,6 +86,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     // 이펙트(PlayerVfx)용 이벤트: 돌진 시작·끝 지점, 일괄 베기로 베인 대상 위치
     public event System.Action<Vector3, Vector3> Dashed;
     public event System.Action<Vector3> TargetCut;
+    const float SingleMarkDamage = 6f, SingleMarkPosture = 4f; // [변경] 부적 '일점 필살' 배율
 
     // Q를 누르고 있는 동안(자세·차지) 이펙트용 이벤트
     public event System.Action HoldStarted;
@@ -420,7 +421,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
             cutPending = UltimateFx.Current.CutLight(stanceCutAngle, Color.white, stanceCutHold,
                 () => { cutPending = false; CombatTime.ClearHold(); },
                 () => !sheathedEarly || stance == null || stance.SheatheProgress < 0f || stance.SheatheProgress >= stanceCutSheatheAt,
-                1.2f, false, StanceMonochrome); // [변경]
+                1.2f, false, StanceMonochrome);
             if (cutPending) CombatTime.SetHold(0.02f);
         }
 
@@ -466,6 +467,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
                 HitPoint = hit.Point,
                 Direction = hit.Direction
             };
+            if (stanceChain && Charms.Has(CharmId.SingleMark)) { info.Damage *= SingleMarkDamage; info.PostureDamage *= SingleMarkPosture; } // [변경] 부적 '일점 필살'
             if (stats != null) info = stats.Modify(info);
             hit.Target.ReceiveDamage(info);
             applied++;

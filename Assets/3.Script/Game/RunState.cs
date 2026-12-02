@@ -19,7 +19,7 @@ public static class RunState
 
     public static string SpawnAt { get; set; }
     public static float UltimateGauge { get; private set; } // 궁극기 게이지 (PlayerUltimate가 Start에서 읽음)
-    public static float ThunderGauge { get; private set; }  // [변경] 뇌기 (PlayerThunder가 Start 다음 프레임에 읽음 — 수련 패시브로 칸이 늘어난 뒤)
+    public static float ThunderGauge { get; private set; }  // 뇌기 (PlayerThunder가 Start 다음 프레임에 읽음 — 수련 패시브로 칸이 늘어난 뒤)
     public static bool HasFlag(string flag) => flags.Contains(flag);
     public static void SetFlag(string flag) => flags.Add(flag);
 
@@ -37,8 +37,9 @@ public static class RunState
         hasSkills = hasStats = false;
         unlocked.Clear();
         UltimateGauge = 0f;
-        ThunderGauge = 0f; // [변경]
+        ThunderGauge = 0f;
         flags.Clear();
+        Charms.Clear(); // [변경] 새 판이면 부적도 비움
     }
 
     public static void Capture()
@@ -54,7 +55,7 @@ public static class RunState
         PlayerUltimate ultimate = Object.FindAnyObjectByType<PlayerUltimate>();
         UltimateGauge = ultimate != null ? ultimate.Gauge : 0f;
         PlayerThunder thunder = Object.FindAnyObjectByType<PlayerThunder>();
-        ThunderGauge = thunder != null ? thunder.Gauge : 0f; // [변경] 던전 → 흑뢰 등 씬을 넘어도 뇌기 유지
+        ThunderGauge = thunder != null ? thunder.Gauge : 0f; // 던전 → 흑뢰 등 씬을 넘어도 뇌기 유지
 
         PlayerStats stats = Object.FindAnyObjectByType<PlayerStats>();
         hasStats = stats != null;

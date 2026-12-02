@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 발도 자세 (첫 작품 SummonerForest3D의 조준형 일섬을 재해석)
-//  - Q 홀드(2칸): 발도 자세. 적만 거의 멈추고 화면이 흑백, 조준점을 적에게 올려두면 표식 → 떼면 표식한 적들을 지그재그로 자동 연쇄 // [변경]
+//  - Q 홀드(2칸): 발도 자세. 적만 거의 멈추고 화면이 흑백, 조준점을 적에게 올려두면 표식 → 떼면 표식한 적들을 지그재그로 자동 연쇄
 //  - 저스트 회피 직후 Q: 비용 없이, 조준 없이 주변 적을 자동 표식해 바로 발도 // 조준 단계 생략
 //  - 뇌검 각성 중 Q: 각성 시간 n초를 떼어 "발도 시간"을 열고, 그동안 Q마다 비용 없이 발도 자세 (탭 Q 대신)
 // 탭 Q(1칸)는 한 명만 벰 (tapChain) // 11/9 테스트 결과 반영
@@ -20,7 +20,7 @@ public partial class PlayerSkill
     readonly List<IDamageable> stanceMarks = new List<IDamageable>();
     readonly Queue<IDamageable> stanceQueue = new Queue<IDamageable>();
     readonly List<IDamageable> stanceLeft = new List<IDamageable>();
-    float lastStanceTurn; // [변경] 지난 돌진이 꺾인 쪽 (+1 오른쪽 · -1 왼쪽 · 0 첫 돌진)
+    float lastStanceTurn; // 지난 돌진이 꺾인 쪽 (+1 오른쪽 · -1 왼쪽 · 0 첫 돌진)
     StanceEntry stanceEntry;
     float stanceTimer;
     IDamageable markingTarget;
@@ -37,7 +37,8 @@ public partial class PlayerSkill
     public int StanceMarkCount => stanceMarks.Count;
     public int StanceMarkScale => Mathf.Max(1, Mathf.Min(StanceMaxMarks, data.MaxMarks)); // 사운드 등 "얼마나 찼나" 계산용 (제한 없음이면 data.MaxMarks 기준)
     // 각성 발도는 따로: 기본 제한 없음 → 일반 Q 차징(3명, 표식 확장 6명)과 차별
-    public int StanceMaxMarks => stanceEntry == StanceEntry.Enchant
+    public int StanceMaxMarks => Charms.Has(CharmId.SingleMark) ? 1 // [변경] 부적 '일점 필살': 표식 1명
+        : stanceEntry == StanceEntry.Enchant
         ? (data.EnchantMaxMarks > 0 ? data.EnchantMaxMarks : int.MaxValue)
         : SkillTree.IsUnlocked(SkillId.StanceMarks) ? data.MaxMarks : Mathf.Min(data.BaseMarks, data.MaxMarks);
     public Transform StanceMark(int i) => i < stanceMarks.Count && IsValidTarget(stanceMarks[i]) ? ((Component)stanceMarks[i]).transform : null;
@@ -260,7 +261,7 @@ public partial class PlayerSkill
     }
 
     // 이미 쓰러졌거나 앞 돌진 경로에서 베인 표식은 건너뜀
-    // [변경] 표식 순서(1, 2, 3…) 대신 지그재그: 남은 표식 중 지난번과 반대쪽으로 크게 꺾이는 적을 무작위 섞어 고름
+    // 표식 순서(1, 2, 3…) 대신 지그재그: 남은 표식 중 지난번과 반대쪽으로 크게 꺾이는 적을 무작위 섞어 고름
     IDamageable NextStanceTarget()
     {
         stanceLeft.Clear();
