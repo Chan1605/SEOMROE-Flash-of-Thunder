@@ -57,6 +57,7 @@ public class CharmEffects : MonoBehaviour
     PlayerStats stats;
     ThirdPersonCamera followCamera;
     float stored;
+    int ultimateTier; // 지금 쓴 궁극기 칸 수 (과부하 환급 판단용)
 
     // ===== 자동 부착 =====
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -98,7 +99,7 @@ public class CharmEffects : MonoBehaviour
         if (kanpa != null) kanpa.Countered += OnCountered;
         if (dodge != null) dodge.JustDodged += OnJustDodged;
         if (enchant != null) { enchant.Started += OnEnchantStarted; enchant.Ended += OnEnchantEnded; }
-        if (ultimate != null) ultimate.Finished += OnUltimateFinished;
+        if (ultimate != null) { ultimate.Started += OnUltimateStarted; ultimate.Finished += OnUltimateFinished; }
         DamageEvents.Dealt += OnDealt;
         EnemySwordsman.AnyKilled += OnKilled;
     }
@@ -110,7 +111,7 @@ public class CharmEffects : MonoBehaviour
         if (kanpa != null) kanpa.Countered -= OnCountered;
         if (dodge != null) dodge.JustDodged -= OnJustDodged;
         if (enchant != null) { enchant.Started -= OnEnchantStarted; enchant.Ended -= OnEnchantEnded; }
-        if (ultimate != null) ultimate.Finished -= OnUltimateFinished;
+        if (ultimate != null) { ultimate.Started -= OnUltimateStarted; ultimate.Finished -= OnUltimateFinished; }
         DamageEvents.Dealt -= OnDealt;
         EnemySwordsman.AnyKilled -= OnKilled;
     }
@@ -243,11 +244,13 @@ public class CharmEffects : MonoBehaviour
     }
 
     // ===== 궁극기 =====
+    void OnUltimateStarted(int tier) => ultimateTier = tier;
+
     void OnUltimateFinished()
     {
         if (!Charms.Has(CharmId.Overload)) return;
         if (thunder != null) thunder.Add(99f);
-        if (ultimate != null) ultimate.AddGauge(overloadRefund);
+        if (ultimate != null && ultimateTier > overloadRefund) ultimate.AddGauge(overloadRefund); // 쓴 칸이 환급보다 많을 때만 → 1칸 궁극기 무한 반복 방지
         Sky(transform.position, 1.4f, 2);
         DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.4f, "과부하", LabelColor);
         CharmHud.Pulse(CharmId.Overload);

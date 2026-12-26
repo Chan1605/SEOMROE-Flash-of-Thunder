@@ -47,7 +47,7 @@ public static class Charms
         new Def { id = CharmId.Resonance, slot = CharmSlot.Ultimate, name = "천둥 공명", icon = "UltimateStorm",
             desc = "적을 쓰러뜨릴 때마다\n궁극기 게이지가 1/3칸씩 찬다." },
         new Def { id = CharmId.Overload, slot = CharmSlot.Ultimate, name = "과부하", icon = "UltimateDescent",
-            desc = "궁극기가 끝나면 뇌기가 가득 차고\n궁극기 게이지 1칸을 돌려받는다." },
+            desc = "궁극기가 끝나면 뇌기가 가득 찬다.\n2칸 이상 쓴 궁극기는 게이지 1칸을 돌려받는다." },
     };
 
     // 두 부적이 만나면 생기는 효과 (CharmEffects가 확인)
