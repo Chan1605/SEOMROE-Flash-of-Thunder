@@ -27,6 +27,10 @@ public class PlayerKanpa : MonoBehaviour
     [SerializeField] float smashSplashDamage = 15f;  // 주변 적 (대상은 칼에 맞아 smashAttack 피해를 따로 받음)
     [SerializeField] float smashPostureDamage = 40f;
 
+    PlayerHealth health; // [변경] 뇌락 가능 상태 확인용
+    PlayerSkill skill;
+    PlayerParry parry;
+    PlayerDodge dodge;
     AttackData windowAttack;
     float windowEnd;
     float followUntil = -1f; // 실제 시간
@@ -50,6 +54,10 @@ public class PlayerKanpa : MonoBehaviour
     {
         if (combat == null) combat = GetComponent<PlayerCombat>();
         if (afterimage == null) afterimage = GetComponent<PlayerAfterimage>();
+        health = GetComponent<PlayerHealth>();
+        skill = GetComponent<PlayerSkill>();
+        parry = GetComponent<PlayerParry>();
+        dodge = GetComponent<PlayerDodge>();
     }
 
     void OnEnable()
@@ -120,13 +128,27 @@ public class PlayerKanpa : MonoBehaviour
     // PlayerChargeAttack이 우클릭을 누른 순간 가장 먼저 물어봄. true면 이번 입력은 뇌락으로 소비
     public bool TryFollowUp()
     {
-        if (!IsFollowOpen || smashAttack == null || combat == null) return false;
+        if (!IsFollowOpen || smashAttack == null || combat == null || !CanFollowUp()) return false;
 
+        if (dodge != null && dodge.IsDodging) // 회피 후반: 회피가 끝나며 뇌락 도중 잠금을 풀지 않게 먼저 끊음
+        {
+            dodge.Interrupt();
+            combat.InputLocked = false;
+        }
         CloseFollow(true);
         smashing = true;
         combat.StartChargedAttack(smashAttack, 1f, 0); // 진행 중인 △를 끊고 내려찍기 (차지 단계 0 = 일반 피해)
         if (logKanpa) Debug.Log("[Kanpa] 뇌락!");
         return true;
+    }
+
+    // [변경] 경직 · 사망 · 궁극기(ActionLocked 포함) · 스킬 · 패링 중이거나 회피 초반이면 뇌락 불가. 창은 닫지 않아 풀린 뒤 시간이 남았으면 쓸 수 있음
+    bool CanFollowUp()
+    {
+        if (health != null && (health.IsDead || health.IsStunned)) return false;
+        if (skill != null && skill.IsActive) return false;
+        if (parry != null && parry.IsActive) return false;
+        return dodge == null || !dodge.IsDodging || dodge.CanCancel;
     }
 
     void CloseFollow(bool used)

@@ -200,10 +200,18 @@ public class VillagePortal : MonoBehaviour
     IEnumerator ShowLocked()
     {
         showing = true;
+        // [변경] 하던 동작(회피 · 공격 · 스킬)이 끝난 뒤 시작 → 그 동작이 끝나며 잠금을 풀지 않게. 그사이 멀어지면 취소
+        while (PlayerBusy()) yield return null;
+        if (!near)
+        {
+            showing = false;
+            yield break;
+        }
         var locomotion = player != null ? player.GetComponent<PlayerLocomotion>() : null;
         var combat = player != null ? player.GetComponent<PlayerCombat>() : null;
         if (locomotion != null) locomotion.MovementLocked = true;
         if (combat != null) combat.InputLocked = true;
+        if (health != null) health.ActionLocked = true; // [변경] 회피 · Q · R · V도 막음
         ThirdPersonCamera cam = FindAnyObjectByType<ThirdPersonCamera>();
 
         bannerTitle.text = lockedTitle;
@@ -225,6 +233,7 @@ public class VillagePortal : MonoBehaviour
         if (cam != null) cam.EndCinematic();
         if (locomotion != null) locomotion.MovementLocked = false;
         if (combat != null) combat.InputLocked = false;
+        if (health != null) health.ActionLocked = false;
         for (float t = 0f; t < 0.5f; t += Time.unscaledDeltaTime)
         {
             banner.alpha = 1f - t / 0.5f;
@@ -232,6 +241,17 @@ public class VillagePortal : MonoBehaviour
         }
         banner.alpha = 0f;
         showing = false;
+    }
+
+    bool PlayerBusy()
+    {
+        if (player == null) return false;
+        return (health != null && health.IsStunned)
+            || (player.TryGetComponent(out PlayerCombat combat) && combat.IsAttacking)
+            || (player.TryGetComponent(out PlayerDodge dodge) && dodge.IsDodging)
+            || (player.TryGetComponent(out PlayerSkill skill) && skill.IsActive)
+            || (player.TryGetComponent(out PlayerParry parry) && parry.IsActive)
+            || (player.TryGetComponent(out PlayerChargeAttack charge) && (charge.IsCharging || charge.IsDashing));
     }
 
     void BuildBanner()

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 // 게임 설정 (화면·조작·그래픽). PlayerPrefs에 저장, 시작할 때 자동 적용. 볼륨은 AudioOptions
 //  - 화면(해상도·창 모드·VSync·최대 FPS)은 SetDisplay로 한 번에 적용 (설정 화면의 Apply)
@@ -65,7 +66,12 @@ public static class GameSettings
         ApplyDisplay();
         ApplyBrightness();
         ApplyCamera();
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
     }
+
+    // [변경] 안티앨리어싱 · 그림자는 카메라에 거는 값이라 씬이 바뀔 때마다 새 카메라에 다시 적용 (예전엔 첫 씬에만 걸렸음)
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => ApplyCamera();
 
     static void Load()
     {

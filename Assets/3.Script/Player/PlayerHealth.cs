@@ -42,6 +42,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [SerializeField] PlayerExecution execution; // 처형 중 무적 · 다른 행동 막기
     [SerializeField] PlayerChargeAttack charge; // 섬격 중 무적
 
+    PlayerEnchant enchant; // [변경] 뇌신참 모으는 중인지
     float health;
     float stunTimer;
     float stunStartedAt = -1f;
@@ -53,7 +54,10 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public float Health => health;
     public float MaxHealth => maxHealth;
     public bool IsStunned => stunTimer > 0f || grabbed || (execution != null && execution.IsActive) || ActionLocked; // 회피·패링·차지·각성이 이 값으로 막힘 // 잡힘 포함
-    public bool ActionLocked { get; set; } // 궁극기 연출 중: 회피 · 패링 · 차지 · 각성 · Q · 처형을 모두 막음
+    // 궁극기 연출 중: 회피 · 패링 · 차지 · 각성 · Q · 처형을 모두 막음
+    // [변경] 뇌신참을 모으는 동안도 포함 (직접 켜고 끄지 않고 상태를 그대로 읽음 → 다른 연출의 잠금을 풀어 버리지 않게)
+    public bool ActionLocked { get => actionLocked || (enchant != null && enchant.FinisherCharging); set => actionLocked = value; }
+    bool actionLocked;
     public bool IsGrabbed => grabbed;
     // 연타를 끝까지 다 맞지 않게: 경직 후반에는 회피로 끊을 수 있음
     public bool CanDodgeOutOfStun => !dead && !grabbed && !knockedDown && stunTimer > 0f && !float.IsInfinity(stunTimer)
@@ -79,6 +83,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (kanpa == null) kanpa = GetComponent<PlayerKanpa>();
         if (execution == null) execution = GetComponent<PlayerExecution>();
         if (charge == null) charge = GetComponent<PlayerChargeAttack>();
+        enchant = GetComponent<PlayerEnchant>();
         if (followCamera == null) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
         health = maxHealth;
     }

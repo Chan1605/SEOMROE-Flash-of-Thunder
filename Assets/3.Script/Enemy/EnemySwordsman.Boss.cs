@@ -654,7 +654,7 @@ public partial class EnemySwordsman
         else
         {
             if (info.InstantKill) damage = max * data.InstantKillDamageRatio;
-            damage *= postureBroken ? data.BrokenDamageScale : data.NormalDamageScale; // 평소엔 조금, 그로기(체간 붕괴) 때 몰아서
+            if (!info.FinalDamage) damage *= postureBroken ? data.BrokenDamageScale : data.NormalDamageScale; // 평소엔 조금, 그로기(체간 붕괴) 때 몰아서
         }
 
         DamageInfo shown = info;

@@ -211,7 +211,7 @@ public class CharmEffects : MonoBehaviour
     void OnEnchantEnded()
     {
         if (!Charms.Has(CharmId.StoredCharge) || stored <= 0f) return;
-        float damage = Mathf.Min(stored * storedRatio, storedCap);
+        float damage = Mathf.Round(Mathf.Min(stored * storedRatio, storedCap));
         stored = 0f;
 
         // 모아 둔 피해를 둘레 낙뢰 + 금빛 중심으로 한 번에
@@ -226,7 +226,7 @@ public class CharmEffects : MonoBehaviour
         Thunder(center, 1f);
         Shake(0.55f);
         DamageEvents.RaiseLabel(center + Vector3.up * 2.8f, "뇌정 방출 " + Mathf.RoundToInt(damage), LabelColor);
-        foreach (EnemySwordsman e in NearestList(center, storedRadius, 99, null)) Zap(e, damage, damage * 0.4f, true, true);
+        foreach (EnemySwordsman e in NearestList(center, storedRadius, 99, null)) Zap(e, damage, damage * 0.4f, true, true, true); // [변경] 모은 값은 이미 실제로 들어간 피해
         CharmHud.Pulse(CharmId.StoredCharge);
     }
 
@@ -259,7 +259,8 @@ public class CharmEffects : MonoBehaviour
     }
 
     // ===== 도우미 =====
-    void Zap(EnemySwordsman target, float damage, float posture, bool breakArmor, bool knockDown)
+    // final: 이미 배율이 반영된 피해라 공격력 · 치명타를 다시 곱하지 않음
+    void Zap(EnemySwordsman target, float damage, float posture, bool breakArmor, bool knockDown, bool final = false)
     {
         if (target == null || !target.CanBeTargeted) return;
         Vector3 p = target.transform.position;
@@ -271,11 +272,12 @@ public class CharmEffects : MonoBehaviour
             Parryable = false,
             BreakArmor = breakArmor,
             KnockDown = knockDown,
+            FinalDamage = final,
             Weight = AttackWeight.Skill,
             HitPoint = p + Vector3.up,
             Direction = (p - transform.position).normalized,
         };
-        if (stats != null) info = stats.Modify(info);
+        if (stats != null && !final) info = stats.Modify(info);
         target.ReceiveDamage(info);
     }
 

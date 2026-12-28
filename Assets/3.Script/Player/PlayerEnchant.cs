@@ -103,6 +103,9 @@ public class PlayerEnchant : MonoBehaviour
     PlayerStats stats;
     PlayerCombat combat;
     PlayerLockOn lockOn;
+    PlayerDodge dodge;
+    PlayerParry parry;
+    PlayerChargeAttack charge;
 
     public bool IsActive => remaining > 0f;
     public float Remaining01 => total > 0f ? remaining / total : 0f;
@@ -122,6 +125,9 @@ public class PlayerEnchant : MonoBehaviour
         return before - remaining;
     }
 
+    // [변경] 뇌신참을 모으는 중 (발사 전). 이 동안 PlayerHealth.ActionLocked가 켜져 회피 · 궁극기 · Q · 처형으로 끊을 수 없음
+    public bool FinisherCharging => finishing && !finisherSwung;
+
     public event Action Started;
     public event Action<Vector3> Struck;            // 번개가 튄 적 위치
     public event Action<Vector3, float> Discharged; // 방전 중심 · 반경
@@ -137,6 +143,9 @@ public class PlayerEnchant : MonoBehaviour
         if (followCamera == null) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
         stats = GetComponent<PlayerStats>();
         combat = GetComponent<PlayerCombat>();
+        dodge = GetComponent<PlayerDodge>();
+        parry = GetComponent<PlayerParry>();
+        charge = GetComponent<PlayerChargeAttack>();
         waveSource = NewSource("Sfx_EnchantWave");   // 검기 소리는 피치를 매번 바꾸므로 따로
         finisherSource = NewSource("Sfx_Finisher");
     }
@@ -336,9 +345,15 @@ public class PlayerEnchant : MonoBehaviour
             }
             if (finisherAttack == null && t >= finisherWindup) break;
             yield return null;
+            if (FinisherInterrupted())
+            {
+                CancelFinisher();
+                yield break;
+            }
         }
 
         // 발사
+        finisherSwung = true; // [변경] 시간 초과로 발사해도 여기서부터는 회피 등을 허용
         if (stats != null) stats.SpeedMultiplier = 1f;
         if (followCamera != null) // 흔들림 + 당김
         {
@@ -397,10 +412,30 @@ public class PlayerEnchant : MonoBehaviour
         if (Mathf.Approximately(Time.timeScale, Scale)) Time.timeScale = 1f;
     }
 
+    // [변경] 모으는 도중 피격 · 잡힘 · 사망으로 베기가 끊겼는지 (끊은 쪽이 CancelAttack을 부름)
+    bool FinisherInterrupted() => !finisherSwung && finisherAttack != null && combat != null && combat.CurrentAttack != finisherAttack;
+
+    // [변경] 끊기면 검기를 날리지 않고 강림을 이어 감 (예전엔 맞거나 죽어도 검기가 나가고 잠금이 풀렸음)
+    void CancelFinisher()
+    {
+        finisherSource.Stop();
+        finisherSource.pitch = 1f;
+        Paused = false;
+        EndFinisher();
+        if (stats != null && IsActive) stats.SpeedMultiplier = avatarSpeed;
+        if (logEnchant) Debug.Log("[Enchant] 뇌신참 끊김");
+    }
+
+    // 경직 · 회피 · 스킬 등이 이미 조작을 가져갔으면 잠금은 그쪽이 끝날 때 풂
+    bool ControlTaken() =>
+        (health != null && (health.IsDead || health.IsStunned)) || (skill != null && skill.IsActive) || (dodge != null && dodge.IsDodging)
+        || (parry != null && parry.IsActive) || (charge != null && (charge.IsCharging || charge.IsDashing));
+
     void EndFinisher()
     {
         finishing = false;
         if (stats != null) stats.SpeedMultiplier = 1f;
+        if (ControlTaken()) return; // [변경]
         var locomotion = GetComponent<PlayerLocomotion>();
         if (locomotion != null) locomotion.MovementLocked = false;
         if (combat != null) combat.InputLocked = false;

@@ -177,6 +177,8 @@ public class VillageDawn : MonoBehaviour
         PlayerCombat combat = FindAnyObjectByType<PlayerCombat>();
         if (locomotion != null) locomotion.MovementLocked = true;
         if (combat != null) combat.InputLocked = true;
+        PlayerHealth health = FindAnyObjectByType<PlayerHealth>();
+        if (health != null) health.ActionLocked = true; // [변경] 회피 · Q · R · V도 막음 (그 동작이 끝나며 이동 잠금까지 풀던 문제)
 
         Font font = null;
         SettingsMenu settings = FindAnyObjectByType<SettingsMenu>(FindObjectsInactive.Include);
@@ -221,6 +223,7 @@ public class VillageDawn : MonoBehaviour
 
         if (locomotion != null) locomotion.MovementLocked = false;
         if (combat != null) combat.InputLocked = false;
+        if (health != null) health.ActionLocked = false;
         RunState.SetFlag(SeenFlag);
         SaveGame.Save();
         Destroy(canvas.gameObject);

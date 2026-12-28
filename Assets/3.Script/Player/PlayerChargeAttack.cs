@@ -154,6 +154,7 @@ public class PlayerChargeAttack : MonoBehaviour
 
     void OnPressed(InputAction.CallbackContext ctx)
     {
+        if (GamePause.IsPaused) return; // [변경] 메뉴에서 누른 우클릭은 패링 · 뇌락 · 강공격으로 쓰지 않음
         pressed = true;
         holdTime = 0f;
         heavyQueued = false;

@@ -121,6 +121,7 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
     // 잠겨 있을 때(회피·피격·간파 중)도 기록 → 풀리는 순간 버퍼 안의 입력이 바로 나감
     void RegisterPress(AttackInput input)
     {
+        if (GamePause.IsPaused) return; // [변경] 멈춘 동안엔 Time.time도 멈춰 메뉴 클릭이 버퍼에 남았다가 재개 순간 공격으로 나갔음
         lastPressTime = Time.time;
         lastPressInput = input;
     }
