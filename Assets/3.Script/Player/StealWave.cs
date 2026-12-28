@@ -33,7 +33,8 @@ public class StealWave : MonoBehaviour
 
     public static void Fire(Shot shot)
     {
-        StealFx fx = StealFx.Blade("StealWave", shot.origin, Quaternion.LookRotation(shot.direction) * Quaternion.Euler(0f, 0f, shot.roll), Vector3.one * shot.width * 0.5f, 2, 0.75f, shot.look);
+        float half = shot.width * 0.5f, depth = half * 0.65f; // 길어져도 두께는 예전만큼
+        StealFx fx = StealFx.Blade("StealWave", shot.origin, Quaternion.LookRotation(shot.direction) * Quaternion.Euler(0f, 0f, shot.roll), new Vector3(half, depth, depth), 2, 0.75f, shot.look);
         var wave = fx.gameObject.AddComponent<StealWave>();
         wave.fx = fx;
         wave.shot = shot;
@@ -103,17 +104,17 @@ public class StealWave : MonoBehaviour
     }
 
     // 끝에서는 흐려지는 대신 꼬리부터 타들어 가며 사라짐
-    void Look(float k) => fx.BladeLook(Mathf.Clamp01(age / 0.05f), Mathf.Clamp01((k - 0.68f) / 0.32f), 4f + shot.width * 0.9f, 9f);
+    void Look(float k) => fx.BladeLook(Mathf.Clamp01(age / 0.05f), Mathf.Clamp01((k - 0.68f) / 0.32f), 4f + shot.width * 0.58f, 9f);
 
     void Trail(float k, float step)
     {
-        int embers = Mathf.Max(1, Mathf.RoundToInt(shot.width * 0.7f));
+        int embers = Mathf.Max(1, Mathf.RoundToInt(shot.width * 0.45f));
         for (int i = 0; i < embers; i++)
         {
             Vector3 p = fx.BladeEdge(Random.Range(-0.95f, 0.95f)) - direction * Random.Range(0.2f, 1.2f);
             fx.Ember(p, -direction * Random.Range(0f, 4f) + Random.insideUnitSphere * 2.2f + Vector3.up * Random.Range(0.3f, 1.8f), 0.065f, 0.6f);
         }
-        if (Random.value < step * 0.3f * shot.width)
+        if (Random.value < step * 0.19f * shot.width)
             fx.Smoke(fx.BladeEdge(Random.Range(-0.8f, 0.8f)) - direction * 1.3f, direction * shot.speed * 0.12f + Random.insideUnitSphere * 0.6f, 1.1f, 0.6f, 0.5f, 0.9f);
         if (traveled > puffAt || returning && puffAt - traveled > 1f) // 땅에는 낮게 깔리는 먼지만
         {

@@ -4,7 +4,7 @@ using UnityEngine;
 // 일정 간격으로 플레이어의 현재 포즈를 메시로 구워(BakeMesh) 반투명 복사본을 남기고 서서히 지운다
 public class PlayerAfterimage : MonoBehaviour
 {
-    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), AgeId = Shader.PropertyToID("_Age");
 
     class Ghost
     {
@@ -15,6 +15,7 @@ public class PlayerAfterimage : MonoBehaviour
         public float Age;
         public bool Alive;
         public Color Tint;
+        public float Seed;
     }
 
     [SerializeField] Material material;
@@ -89,8 +90,7 @@ public class PlayerAfterimage : MonoBehaviour
                 continue;
             }
 
-            float k = 1f - g.Age / lifetime;
-            SetAlpha(g, g.Tint.a * k * k);
+            SetLook(g, g.Age / lifetime);
         }
     }
 
@@ -140,7 +140,8 @@ public class PlayerAfterimage : MonoBehaviour
         g.Alive = true;
         g.Root.SetActive(true);
         g.Tint = tint;
-        SetAlpha(g, tint.a);
+        g.Seed = Random.Range(0f, 20f);
+        SetLook(g, 0f);
     }
 
     Ghost CreateGhost(int index)
@@ -189,11 +190,13 @@ public class PlayerAfterimage : MonoBehaviour
         return list.ToArray();
     }
 
-    void SetAlpha(Ghost g, float alpha)
+    // 옅어지기만 하지 않고 나이만큼 흩어짐 (GhostFx.shader)
+    void SetLook(Ghost g, float age)
     {
         Color c = g.Tint;
-        c.a = alpha;
+        c.a *= 1f - age * age;
         block.SetColor(BaseColorId, c);
+        block.SetVector(AgeId, new Vector4(age, g.Seed));
         foreach (MeshRenderer r in g.Renderers) r.SetPropertyBlock(block);
     }
 }

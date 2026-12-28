@@ -10,7 +10,7 @@ using UnityEngine.Rendering.Universal;
 // 전투 로직은 모름. 끄면(enabled=false) 간파 판정은 그대로 두고 연출만 빠짐
 public class ParryFx : MonoBehaviour
 {
-    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), AgeId = Shader.PropertyToID("_Age");
 
     [SerializeField] PlayerParry parry;
     [SerializeField] PlayerKanpa kanpa;
@@ -51,7 +51,7 @@ public class ParryFx : MonoBehaviour
 
     // [변경] 매끈한 단색 고리 두 개 → 찢긴 고리 + 엇갈린 결 + 불꽃 (StealFx.Clash). 패링 = 흰 불꽃에 붉은 테, 간파 = 청백 번개
     [Header("Clash")]
-    [SerializeField] Material fxMaterial; // Afterimage.mat (URP Unlit 가산) — 적 잔상
+    [SerializeField] Material fxMaterial; // Afterimage.mat (GhostFx) — 적 잔상
     [SerializeField] Color kanpaVignetteColor = new Color(0.03f, 0.12f, 0.45f);
     [SerializeField] float clashSize = 1.9f;
     [SerializeField] float clashTime = 0.42f;
@@ -399,7 +399,7 @@ public class ParryFx : MonoBehaviour
         away.y = 0f;
         ghost.Drift = away.sqrMagnitude > 0.0001f ? away.normalized * ghostDrift : Vector3.zero;
         ghosts.Add(ghost);
-        SetGhostAlpha(ghost, ghostColor.a);
+        SetGhostLook(ghost, 0f);
     }
 
     void AddPart(Ghost ghost, Mesh mesh, Vector3 pos, Quaternion rot, Vector3 scale)
@@ -433,16 +433,17 @@ public class ParryFx : MonoBehaviour
             float eased = 1f - (1f - k) * (1f - k);
             g.Root.transform.position = g.Start + g.Drift * eased;
             g.Root.transform.localScale = Vector3.one * (1f + ghostGrow * eased);
-            SetGhostAlpha(g, ghostColor.a * (1f - k) * (1f - k));
+            SetGhostLook(g, k);
         }
     }
 
-    void SetGhostAlpha(Ghost g, float alpha)
+    void SetGhostLook(Ghost g, float age)
     {
         Color c = ghostColor;
-        c.a = alpha;
+        c.a *= 1f - age * age;
         block.Clear();
         block.SetColor(BaseColorId, c);
+        block.SetVector(AgeId, new Vector4(age, g.Start.x));
         foreach (Renderer r in g.Renderers) r.SetPropertyBlock(block);
     }
 

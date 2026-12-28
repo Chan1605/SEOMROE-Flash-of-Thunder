@@ -5,6 +5,7 @@ using UnityEngine;
 // 전투 이펙트 모음: 몸체와 달아오른 가장자리가 타들어 가며 사라짐 (Resources/Fx/StealFx.shader). 강탈 기술에서 시작해 모든 전투 이펙트가 같이 씀
 //  부품은 다섯 가지 메시(초승달 껍질 · 결 · 충격파 · 불길 벽 · 막)와 입자 둘(불티 · 연기). 텍스처 없이 셰이더가 그림
 //  Blade 날아가는 검기 · Swing 휘두른 궤적 · Cut 적을 벤 자국 · Mark 남았다가 터지는 칼자국 · Clash 칼 부딪힘 · Shock 땅 충격파 · Path 돌진 길 · Spray 불꽃만
+//  Shock · Path는 바닥에 자국(GroundScar)을 남기고, 큰 것들은 뒤 배경을 일렁이게 함(Haze)
 //  색은 Palette로만 구분: 빼앗은 기술 = 먹 + 붉음, 적 = 더 밝은 붉음, 내 뇌전 = 푸름, 뇌신 = 금빛 + 푸름
 // 하나가 오브젝트 하나. tick이 끝나면(life) 입자가 사라질 시간을 두고 스스로 지워짐
 public class StealFx : MonoBehaviour
@@ -67,10 +68,11 @@ public class StealFx : MonoBehaviour
     }
 
     readonly List<Sheet> sheets = new List<Sheet>();
+    Sheet haze; // 공기 일렁임. charge = 세기. 순서로 찾는 sheets와 섞이지 않게 따로 둠
     Action<StealFx, float> tick;
     float age, life;
     bool over;
-    ParticleSystem embers, smoke;
+    ParticleSystem embers, smoke, rocks;
     Light glow;
     Palette palette = Red;
     bool unscaled; // 화면이 멈춘 동안에도 흐름 (패링 정지 · 섬뢰일도 · 궁극기)
@@ -94,6 +96,20 @@ public class StealFx : MonoBehaviour
 
     public Sheet Add(Mesh mesh, Material material, Vector3 scale, Vector3 offset = default, Quaternion? rotation = null)
     {
+        Sheet sheet = NewSheet(mesh, material, scale, offset, rotation);
+        sheets.Add(sheet);
+        return sheet;
+    }
+
+    // 뒤 배경을 휘게 하는 막 하나. 화면 복사본이 꺼진 품질(Mobile)에서는 만들지 않음 → null
+    public Sheet AddHaze(Mesh mesh, Material material, Vector3 scale, Quaternion? rotation = null)
+    {
+        if (!(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) || !urp.supportsCameraOpaqueTexture) return null;
+        return haze = NewSheet(mesh, material, scale, Vector3.zero, rotation);
+    }
+
+    Sheet NewSheet(Mesh mesh, Material material, Vector3 scale, Vector3 offset, Quaternion? rotation)
+    {
         var go = new GameObject("Sheet");
         go.transform.SetParent(transform, false);
         go.transform.localPosition = offset;
@@ -104,9 +120,7 @@ public class StealFx : MonoBehaviour
         r.sharedMaterial = material;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
-        var sheet = new Sheet { transform = go.transform, renderer = r, seed = UnityEngine.Random.Range(0, 50), palette = palette };
-        sheets.Add(sheet);
-        return sheet;
+        return new Sheet { transform = go.transform, renderer = r, seed = UnityEngine.Random.Range(0, 50), palette = palette };
     }
 
     // 날아가던 것의 색을 바꿈 (되받아친 검기)
@@ -146,6 +160,11 @@ public class StealFx : MonoBehaviour
             s.clock = age;
             s.Apply();
         }
+        if (haze != null)
+        {
+            haze.clock = age;
+            haze.Apply();
+        }
         if (life > 0f && age >= life) Finish();
     }
 
@@ -155,6 +174,7 @@ public class StealFx : MonoBehaviour
         if (over) return;
         over = true;
         foreach (Sheet s in sheets) s.renderer.enabled = false;
+        if (haze != null) haze.renderer.enabled = false;
         if (glow != null) glow.enabled = false;
         Destroy(gameObject, ParticleTail);
     }
@@ -174,6 +194,34 @@ public class StealFx : MonoBehaviour
         {
             position = position, velocity = velocity, startSize = size * UnityEngine.Random.Range(0.7f, 1.3f), startLifetime = seconds * UnityEngine.Random.Range(0.7f, 1.2f),
             rotation = UnityEngine.Random.Range(0f, 360f), startColor = new Color(heat, 0.5f, dust, alpha)
+        }, 1);
+    }
+
+    // 튀어 오르는 돌 · 흙덩이. 이 오브젝트의 위쪽 면(= Shock의 땅)에 한두 번 튕기고 작아지며 사라짐
+    public void Debris(Vector3 position, Vector3 velocity, float size, float seconds)
+    {
+        if (rocks == null)
+        {
+            rocks = Particles("Debris", debrisMat, false, 1.9f, 60);
+            ParticleSystem.LimitVelocityOverLifetimeModule drag = rocks.limitVelocityOverLifetime;
+            drag.enabled = false;
+            ParticleSystem.SizeOverLifetimeModule shrink = rocks.sizeOverLifetime;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.7f, 1f), new Keyframe(1f, 0f)));
+            ParticleSystem.CollisionModule bounce = rocks.collision;
+            bounce.enabled = true;
+            bounce.type = ParticleSystemCollisionType.Planes;
+            bounce.AddPlane(transform);
+            bounce.bounce = 0.32f;
+            bounce.dampen = 0.35f;
+            bounce.radiusScale = 0.3f;
+            var r = rocks.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh;
+            r.mesh = rockMesh;
+        }
+        rocks.Emit(new ParticleSystem.EmitParams
+        {
+            position = position, velocity = velocity, startSize = size, startLifetime = seconds,
+            rotation3D = UnityEngine.Random.insideUnitSphere * 180f, angularVelocity3D = UnityEngine.Random.insideUnitSphere * 620f
         }, 1);
     }
 
@@ -234,6 +282,7 @@ public class StealFx : MonoBehaviour
         for (int i = 0; i <= echoes; i++)
             fx.Add(shellMesh, bladeMat, size * (1f - 0.1f * i), Vector3.back * gap * i, Quaternion.Euler(0f, 0f, 4f * i));
         fx.Add(coreMesh, coreMat, size);
+        fx.AddHaze(shellMesh, hazeFlowMat, Vector3.Scale(size, new Vector3(1.15f, 1.6f, 1.9f)));
         return fx;
     }
 
@@ -247,6 +296,7 @@ public class StealFx : MonoBehaviour
             s.dissolve = (i == core ? 0f : 0.2f * i) + burn * (i == core ? 0.85f : 0.8f);
             s.alpha = show * (i == core || i == 0 ? 1f : i == 1 ? 0.55f : 0.3f);
         }
+        if (haze != null) haze.alpha = show * (1f - burn);
         Glow(range, intensity * (1f - burn) * show, Vector3.back * 0.4f);
     }
 
@@ -360,8 +410,10 @@ public class StealFx : MonoBehaviour
                 f.sheets[i].transform.localScale = new Vector3(0.34f * (1f - shut * 0.8f), 1f, size * (i == 1 ? 2.1f : 1.3f) * Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(k / 0.12f)));
                 f.sheets[i].dissolve = Mathf.Clamp01((shut - 0.3f) / 0.7f) * 0.85f;
             }
+            f.Ripple(open * size * 1.5f, 0.8f, 1.2f * (1f - k));
             f.Glow(size * 3f, 10f * (1f - k) * (1f - k), Vector3.forward * 0.3f);
         }, palette, true);
+        fx.AddHaze(domeMesh, hazeDomeMat, Vector3.zero, Quaternion.Euler(90f, 0f, 0f));
         fx.Add(ringMesh, clashMat, Vector3.one, Vector3.zero, Quaternion.Euler(90f, 0f, 0f));
         for (int i = 0; i < 3; i++) // 화면과 나란한 면에 놓은 결 셋
             fx.Add(streakMesh, cutMat, Vector3.one, Vector3.forward * 0.02f * i, Quaternion.Euler(0f, 0f, turn + 63f * i) * Quaternion.LookRotation(Vector3.up, Vector3.forward));
@@ -400,6 +452,15 @@ public class StealFx : MonoBehaviour
     public static void Shock(Vector3 above, float radius, float strength, Palette palette, bool unscaled = false) =>
         Shock(Ground(above, out Vector3 normal), normal, radius, strength, palette, unscaled);
 
+    // 충격으로 밀려나는 공기: 부푸는 막의 가장자리에서 배경이 꺾임 (AddHaze 막이 있을 때만)
+    void Ripple(float radius, float tall, float strength)
+    {
+        if (haze == null) return;
+        haze.transform.localScale = new Vector3(radius, radius * tall, radius);
+        haze.charge = strength;
+        haze.near = 1.2f;
+    }
+
     // 땅 충격파: 바닥에 깔려 퍼지는 고리 + 바깥으로 눕는 낮은 불길. 땅 기울기에 맞춤
     public static void Shock(Vector3 ground, Vector3 normal, float radius, float strength = 1f, Palette palette = null, bool unscaled = false)
     {
@@ -412,8 +473,11 @@ public class StealFx : MonoBehaviour
             f.sheets[0].alpha = f.sheets[1].alpha = Mathf.Clamp01((1f - k) * 1.7f - 0.15f); // 조각이 또렷하게 남기 전에 흐려짐
             f.sheets[1].transform.localScale = new Vector3(open * radius * 0.86f, Mathf.Lerp(1.25f, 0.5f, k) * strength, open * radius * 0.86f);
             f.sheets[1].dissolve = Mathf.Clamp01(k * 1.35f) * 0.85f;
+            f.Ripple(open * radius * 1.25f, 0.62f, strength * (1f - k));
             f.Glow(radius * 2.4f, 9f * strength * (1f - k) * (1f - k), Vector3.up);
         }, palette, unscaled);
+        fx.AddHaze(domeMesh, hazeDomeMat, Vector3.zero);
+        GroundScar.Impact(ground, normal, radius * 0.72f, 0.55f + 0.4f * strength, fx.palette, unscaled);
         fx.Add(discMesh, discMat, Vector3.one);
         fx.Add(wallMesh, wallMat, Vector3.one);
         int n = Mathf.RoundToInt(26 * strength);
@@ -422,6 +486,7 @@ public class StealFx : MonoBehaviour
             Vector3 d = tilt * Quaternion.Euler(0f, 360f * i / n + UnityEngine.Random.Range(-6f, 6f), 0f) * Vector3.forward;
             if (i % 2 == 0) fx.Smoke(ground + d * radius * 0.55f + normal * 0.2f, d * UnityEngine.Random.Range(3f, 7f) * radius / 4f + normal * 0.5f, 1.1f, 0.8f, 0.24f, 0.15f, 0.75f); // 흙먼지
             fx.Ember(ground + d * UnityEngine.Random.Range(0.2f, 0.6f) * radius + normal * 0.1f, d * UnityEngine.Random.Range(1f, 6f) + normal * UnityEngine.Random.Range(3f, 9f), 0.08f, 0.8f);
+            if (i % 2 == 1) fx.Debris(ground + d * UnityEngine.Random.Range(0.15f, 0.5f) * radius + normal * 0.15f, d * UnityEngine.Random.Range(0.8f, 3.4f) + normal * UnityEngine.Random.Range(2.5f, 7f) * Mathf.Sqrt(strength), Mathf.Lerp(0.09f, 0.3f, Mathf.Pow(UnityEngine.Random.value, 2f)), UnityEngine.Random.Range(0.9f, 1.5f));
         }
     }
 
@@ -511,6 +576,14 @@ public class StealFx : MonoBehaviour
                 s.wipe = Mathf.Lerp(-0.4f, 1.1f, gone);
                 s.dissolve = gone * gone * 0.5f;
             }
+            if (f.haze != null)
+            {
+                Camera cam = Camera.main;
+                if (cam != null) f.haze.transform.rotation = Quaternion.LookRotation(to - from, cam.transform.position - f.transform.position); // 납작한 한 장이라 늘 카메라를 봄
+                f.haze.head = f.sheets[0].head;
+                f.haze.wipe = f.sheets[0].wipe;
+                f.haze.alpha = 1f - gone * gone;
+            }
             if (run >= 1f) return;
             Vector3 dir = (to - from) / length, head = Vector3.Lerp(from, to, 1f - (1f - run) * (1f - run));
             for (int i = 0; i < 3; i++) f.Ember(head + UnityEngine.Random.insideUnitSphere * 0.6f, -dir * UnityEngine.Random.Range(0f, 3f) + UnityEngine.Random.insideUnitSphere * 2.5f, 0.07f, 0.6f);
@@ -519,11 +592,16 @@ public class StealFx : MonoBehaviour
         }, palette, unscaled);
         for (int i = 0; i < 3; i++) // 어느 각도에서도 납작하지 않게 세 장을 엇갈림
             fx.Add(streakMesh, pathMat, new Vector3(i == 0 ? 1.15f : 0.75f, 1f, length * 1.08f), Vector3.zero, Quaternion.Euler(0f, 0f, i * 60f + 12f)).near = 2.4f;
+        Sheet air = fx.AddHaze(streakMesh, hazeFlowMat, new Vector3(2.6f, 1f, length * 1.1f));
+        if (air != null) { air.near = 2f; air.charge = 1.1f; }
+        Vector3 a = Ground(from, out _), b = Ground(to, out _);
+        if (from.y - a.y < 1.8f && to.y - b.y < 1.8f) GroundScar.Skid(a, b, 1.5f, rushTime, fx.palette, unscaled); // 공중을 가를 때는 안 남음
     }
 
     // ===== 재질 · 메시 =====
-    public static Material bladeMat, coreMat, arcMat, trailMat, cutMat, pathMat, boltMat, discMat, clashMat, wallMat, domeMat, emberMat, smokeMat;
-    public static Mesh shellMesh, coreMesh, arcMesh, streakMesh, discMesh, ringMesh, wallMesh, domeMesh;
+    public static Material bladeMat, coreMat, arcMat, trailMat, cutMat, pathMat, boltMat, discMat, clashMat, wallMat, domeMat, emberMat, smokeMat, slashMat, debrisMat, hazeDomeMat, hazeFlowMat;
+    public static Mesh shellMesh, coreMesh, arcMesh, streakMesh, discMesh, ringMesh, wallMesh, domeMesh, rockMesh, slashMesh;
+    public const float SlashAngle = 110f; // 강림 검기(SlashWave)의 휘어진 정도
 
     public static void Ensure()
     {
@@ -534,6 +612,7 @@ public class StealFx : MonoBehaviour
         coreMat = Make(shader, 1, new Vector4(7, 0.8f, 1.5f, 0f), new Vector4(1f, 7f, 0f, 0.4f));
         arcMat = Make(shader, 0, new Vector4(12, 1.6f, 1.2f, 1.2f), new Vector4(0.9f, 22f, 0.85f, 1.05f));
         trailMat = Make(shader, 0, new Vector4(9, 1.8f, 0f, 1f), new Vector4(0f, 14f, 0.8f, 0.8f)); // 칼 궤적: 끝 좁힘은 수명으로
+        slashMat = Make(shader, 0, new Vector4(9, 1.8f, 0f, 1.6f), new Vector4(1f, 16f, 0.6f, 0.62f)); // 칼 궤적과 같은 결, 가장자리는 더 깨끗하게
         cutMat = Make(shader, 1, new Vector4(4, 1.2f, 2f, 0f), new Vector4(1f, 9f, 0.8f, 0.8f));
         pathMat = Make(shader, 1, new Vector4(4, 5f, -3f, 0f), new Vector4(0.8f, 17f, 0.9f, 1.1f));
         boltMat = Make(shader, 1, new Vector4(5, 1f, -4f, 0f), new Vector4(0.25f, 10f, 0.8f, 0.9f));
@@ -543,15 +622,22 @@ public class StealFx : MonoBehaviour
         domeMat = Make(shader, 2, new Vector4(9, 3.5f, 0f, 0f), new Vector4(0f, 0f, 0.8f, 1f));
         smokeMat = Make(shader, 3, Vector4.one, new Vector4(0f, 0f, 0.9f, 1f));
         emberMat = Make(shader, 4, Vector4.one, Vector4.one);
+        debrisMat = new Material(Resources.Load<Shader>("Fx/FxDebris")) { name = "FxDebris" };
+        Shader air = Resources.Load<Shader>("Fx/FxHaze");
+        hazeDomeMat = new Material(air) { name = "FxHazeDome" };
+        hazeFlowMat = new Material(air) { name = "FxHazeFlow" };
+        hazeFlowMat.SetFloat(ModeId, 1f);
 
         shellMesh = Crescent(150f, 0.68f, 0.3f);
         coreMesh = Core(150f, 0.05f);
+        slashMesh = SlashSheet(SlashAngle, 0.19f, 0.11f);
         arcMesh = Crescent(210f, 0.5f, 0.06f);
         streakMesh = Grid(24, 4, false, (u, v) => new Vector3((v - 0.5f) * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Clamp(u, 0.001f, 0.999f)), 0.6f), 0f, u - 0.5f));
         discMesh = Grid(72, 6, false, (u, v) => Turn(u) * Mathf.Lerp(1f, 0.25f, v));
         ringMesh = Grid(72, 6, false, (u, v) => Turn(u) * Mathf.Lerp(1f, 0.66f, v));
         wallMesh = Grid(72, 6, false, (u, v) => Turn(u) * (0.82f + 0.28f * v) + Vector3.up * v);
         domeMesh = Grid(48, 16, true, (u, v) => Turn(u) * Mathf.Cos(v * Mathf.PI * 0.5f) + Vector3.up * Mathf.Sin(v * Mathf.PI * 0.5f));
+        rockMesh = Rock();
     }
 
     static Material Make(Shader shader, float mode, Vector4 tile, Vector4 shape)
@@ -585,6 +671,17 @@ public class StealFx : MonoBehaviour
         }
     }
 
+    // 칼 궤적처럼 얇은 한 장: 앞날이 위, 꼬리가 아래로 살짝 누워 뒤에 있는 카메라에서도 면이 보임. 반너비 1
+    static Mesh SlashSheet(float angle, float depth, float lean)
+    {
+        float half = angle * 0.5f * Mathf.Deg2Rad, radius = 1f / Mathf.Sin(half);
+        return Grid(48, 8, false, (u, v) =>
+        {
+            float s = u * 2f - 1f, taper = Mathf.Pow(Mathf.Max(0f, 1f - s * s), 0.7f);
+            return new Vector3(Mathf.Sin(s * half), 0f, Mathf.Cos(s * half)) * (radius - depth * v * taper) + new Vector3(0f, -lean * v * taper, -radius);
+        });
+    }
+
     // 앞날을 따라 세운 가는 띠: 뒤에서도 달아오른 선이 또렷하게
     static Mesh Core(float angle, float height)
     {
@@ -594,6 +691,20 @@ public class StealFx : MonoBehaviour
             float s = u * 2f - 1f;
             return new Vector3(Mathf.Sin(s * half) * radius, (v - 0.5f) * 2f * height * Mathf.Pow(Mathf.Max(0f, 1f - s * s), 0.8f), Mathf.Cos(s * half) * radius - radius);
         });
+    }
+
+    // 각진 돌멩이 하나 (찌그러뜨린 팔면체, 면마다 따로 빛을 받게 정점을 나눔). 크기 · 회전만 달라도 서로 달라 보임
+    static Mesh Rock()
+    {
+        Vector3[] p = { new Vector3(0.1f, 0.42f, -0.05f), new Vector3(-0.08f, -0.36f, 0.1f), new Vector3(0.55f, 0.06f, 0.12f), new Vector3(-0.5f, -0.05f, -0.1f), new Vector3(0.12f, 0.1f, 0.46f), new Vector3(-0.1f, -0.08f, -0.52f) };
+        int[] faces = { 0, 4, 2, 0, 3, 4, 0, 5, 3, 0, 2, 5, 1, 2, 4, 1, 4, 3, 1, 3, 5, 1, 5, 2 };
+        var verts = new Vector3[faces.Length];
+        var order = new int[faces.Length];
+        for (int i = 0; i < faces.Length; i++) { verts[i] = p[faces[i]]; order[i] = i; }
+        var mesh = new Mesh { name = "FxRock", vertices = verts, triangles = order, uv = new Vector2[faces.Length] };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     static Mesh Grid(int columns, int rows, bool sphere, Func<float, float, Vector3> point)

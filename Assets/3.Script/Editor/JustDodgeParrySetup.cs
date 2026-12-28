@@ -3,7 +3,6 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public static class JustDodgeParrySetup
 {
@@ -11,7 +10,7 @@ public static class JustDodgeParrySetup
     const string CounterClipPath = "Assets/ThirdParty/SwordAnimationPack/Animation/Humanoid/02_Attack/13_Parry_Counter_Attack/Parry_Counter_Attack.anim";
     const string CounterState = "Parry_Counter";
     const string MaterialPath = "Assets/6.Materials/Afterimage.mat";
-    const string UnlitShader = "Universal Render Pipeline/Unlit";
+    const string GhostShader = "SEOMROE/GhostFx";
 
     [MenuItem("Tools/Setup/Just Dodge and Parry")]
     static void Run()
@@ -98,23 +97,15 @@ public static class JustDodgeParrySetup
         var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
         if (material != null) return material;
 
-        Shader shader = Shader.Find(UnlitShader);
+        Shader shader = Shader.Find(GhostShader);
         if (shader == null)
         {
-            Debug.LogError($"[JustDodgeParrySetup] '{UnlitShader}' 셰이더를 찾지 못했습니다.");
+            Debug.LogError($"[JustDodgeParrySetup] '{GhostShader}' 셰이더를 찾지 못했습니다.");
             return null;
         }
 
         material = new Material(shader) { name = "Afterimage" };
-        material.SetFloat("_Surface", 1f);
-        material.SetFloat("_Blend", 2f);
-        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-        material.SetFloat("_DstBlend", (float)BlendMode.One);
-        material.SetFloat("_ZWrite", 0f);
-        material.SetFloat("_Cull", (float)CullMode.Back);
-        material.SetOverrideTag("RenderType", "Transparent");
-        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        material.renderQueue = (int)RenderQueue.Transparent;
+        material.renderQueue = 3012; // StealFx(3010) 위에 겹침
         material.SetColor("_BaseColor", new Color(0.45f, 0.75f, 1f, 0.6f));
 
         if (!AssetDatabase.IsValidFolder("Assets/6.Materials")) AssetDatabase.CreateFolder("Assets", "6.Materials");

@@ -1729,7 +1729,7 @@ MonoBehaviour:
   waveDamage: 15
   wavePosture: 6
   waveRange: 15
-  waveWidth: 6
+  waveWidth: 9
   waveSpeed: 26
   chainCount: 2
   chainRadius: 6

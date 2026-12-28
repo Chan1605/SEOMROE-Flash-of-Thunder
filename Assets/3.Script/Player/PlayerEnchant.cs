@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 // 뇌신 강림 (R) A/B 비교 끝 → B 방식만 남김 (뇌흔 폭발 · 예전 뇌검 각성 · F7 전환 삭제)
 // 뇌기 avatarCost칸 → avatarDuration초 동안
-//  - 공속 증가 (PlayerStats.SpeedMultiplier) · 휘두를 때마다 정면으로 검기(EnchantWave)
+//  - 공속 증가 (PlayerStats.SpeedMultiplier) · 휘두를 때마다 정면으로 검기(SlashWave)
 //  - 평타 적중 시 주변 적 chainCount명에게 번개가 튐 · 체간 배율 · 아머 무시 (PlayerCombat이 IsActive를 봄)
 //  - 끝나는 순간 주변 방전: 강림 중 맞힌 수만큼 피해 · 범위가 커짐
 //  - 강림 중 다시 R → 뇌신참: 느린 큰 베기 예고(적 거의 멈춤) → 거대한 검기, 강림은 그 자리에서 끝남 (방전 없음) // 옆 카메라 연출 뺌
@@ -100,6 +100,11 @@ public class PlayerEnchant : MonoBehaviour
     AudioSource waveSource, finisherSource;
     float lastWaveSound;
     int lastWaveClip = -1;
+    const float WaveWait = 0.16f; // 칼이 앞을 지나지 않는 동작이면 이만큼만 기다렸다 냄
+    SwordTrail trail;
+    bool wavePending;
+    float waveDue;
+    Vector3 lastTip;
     PlayerStats stats;
     PlayerCombat combat;
     PlayerLockOn lockOn;
@@ -146,6 +151,7 @@ public class PlayerEnchant : MonoBehaviour
         dodge = GetComponent<PlayerDodge>();
         parry = GetComponent<PlayerParry>();
         charge = GetComponent<PlayerChargeAttack>();
+        trail = GetComponentInChildren<SwordTrail>();
         waveSource = NewSource("Sfx_EnchantWave");   // 검기 소리는 피치를 매번 바꾸므로 따로
         finisherSource = NewSource("Sfx_Finisher");
     }
@@ -160,6 +166,7 @@ public class PlayerEnchant : MonoBehaviour
     void OnDisable()
     {
         enchantAction.Disable();
+        wavePending = false;
         if (weapon != null) weapon.OnHit -= OnWeaponHit;
         if (combat != null) combat.SwingStarted -= OnSwingStarted;
         if (finishing) // 뇌신참 도중 꺼지면 잠금 · 카메라 원래대로
@@ -237,10 +244,23 @@ public class PlayerEnchant : MonoBehaviour
             return;
         }
         if (!IsActive) return;
+        wavePending = true; // 실제 발사는 LateUpdate
+        waveDue = Time.time + WaveWait;
+    }
+
+    // 판정이 켜질 때 칼은 아직 몸 뒤에 있음 → 칼끝이 앞을 지나는 프레임에, 칼이 그은 각도로 검기를 냄
+    void LateUpdate()
+    {
+        if (!IsActive && !wavePending) return;
+        Vector3 tip = trail != null ? Quaternion.Inverse(transform.rotation) * (trail.Tip - transform.position) - Vector3.up * 1.2f : Vector3.forward; // 어깨 높이 기준
+        Vector3 axis = Vector3.Cross(lastTip, tip); // 칼이 도는 축
+        lastTip = tip;
+        if (!wavePending || (tip.z < 0.5f && Time.time < waveDue)) return;
+        wavePending = false;
         Vector3 forward = WaveDirection(); // 락온 중엔 몸 방향과 상관없이 대상 쪽으로
         PlayWaveSound();
-        EnchantWave.Fire(gameObject, transform.position + Vector3.up * 1.1f + forward * 0.6f, forward,
-            waveRange, waveWidth, waveDamage, wavePosture, LabelColor, 1f, false, waveSpeed); // waveSpeed
+        SlashWave.Fire(gameObject, transform.position + Vector3.up * 1.1f + forward * 0.6f, forward, new Vector2(axis.y, -axis.x),
+            waveRange, waveWidth, waveDamage, wavePosture, waveSpeed);
     }
 
     // 락온 대상이 있으면 대상 쪽(수평), 없으면 몸이 보는 쪽

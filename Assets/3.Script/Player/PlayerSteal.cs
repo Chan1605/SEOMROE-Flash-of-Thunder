@@ -33,7 +33,7 @@ public class PlayerSteal : MonoBehaviour
     const float RushDistance = 10f, RushTime = 0.32f, RushRadius = 1.6f, RushDamage = 62f, RushLaunch = 1.3f;
     const float SmashAt = 0.1f, SmashRadius = 3.6f, SmashDamage = 62f, SmashRecovery = 0.4f, RushCooldown = 4.5f;
     // 검기
-    const float WaveAt = 0.1f, WaveRecovery = 0.42f, WaveRange = 20f, WaveWidth = 5.5f, WaveDamage = 62f, WaveCooldown = 3.5f;
+    const float WaveAt = 0.1f, WaveRecovery = 0.42f, WaveRange = 20f, WaveWidth = 8.5f, WaveDamage = 62f, WaveCooldown = 3.5f;
 
     // 철벽: 하나도 못 받아 내면 약하고, 한 번만 받아 내도 검병이 쓰러짐
     const float BraceTime = 1.7f, GuardCooldown = 5f, BlastAt = 0.08f, BlastRecovery = 0.42f;
@@ -423,7 +423,7 @@ public class PlayerSteal : MonoBehaviour
             struck = true;
             float damage = WaveDamage * ArtUpgrades.GreatDamage * power * (stats != null ? stats.AttackPower : 1f);
             Vector3 origin = transform.position + Vector3.up * 1.15f;
-            float roll = UnityEngine.Random.Range(12f, 20f) * (UnityEngine.Random.value < 0.5f ? 1f : -1f); // 칼 궤적과 검기를 같은 기울기로
+            float roll = UnityEngine.Random.Range(12f, 20f) / ArtUpgrades.GreatWidth * (UnityEngine.Random.value < 0.5f ? 1f : -1f); // 칼 궤적과 검기를 같은 기울기로. 넓을수록 덜 기울임 (들린 쪽 끝이 적 머리 위로 지나가지 않게)
             StealFx.Swing(origin, direction, roll, 2.1f, 0.24f, look);
             int waves = ArtUpgrades.SplitWaves;
             var shared = new HashSet<IDamageable>(); // 갈래끼리는 한 적을 한 번만 벰

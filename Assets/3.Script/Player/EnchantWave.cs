@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 뇌신 강림(R) 검기: 휘두른 방향으로 날아가는 푸른 번개 초승달. PlayerEnchant가 Fire로 만들고, 다 날아가면 스스로 사라짐
+// 뇌신참(강림 중 R) 검기: 앞으로 날아가는 푸른 번개 초승달. 휘두를 때마다 나가는 검기는 SlashWave. PlayerEnchant가 Fire로 만들고, 다 날아가면 스스로 사라짐
 // [변경] 모습은 StealFx(공용 이펙트)가 그림: 푸르게 비치는 몸 + 흰 앞날이 타들어 가며 사라짐 + 뒤처지는 잔상 · 불꽃 · 날을 타는 번개
 //  빼앗은 검기(StealWave)는 검은 몸 + 붉은 앞날이라 색으로 구분됨. 바닥에는 선을 남기지 않음
 public class EnchantWave : MonoBehaviour

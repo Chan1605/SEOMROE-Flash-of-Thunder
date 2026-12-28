@@ -39,6 +39,7 @@ public class SwordTrail : MonoBehaviour
     float clock;
 
     public bool Emitting => emitting;
+    public Vector3 Tip { get { GetBladeEnds(out _, out Vector3 tip); return tip; } } // 칼끝 (강림 검기가 나가는 각도를 잼)
 
     void Awake()
     {
