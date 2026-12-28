@@ -86,6 +86,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     // 이펙트(PlayerVfx)용 이벤트: 돌진 시작·끝 지점, 일괄 베기로 베인 대상 위치
     public event System.Action<Vector3, Vector3> Dashed;
     public event System.Action<Vector3> TargetCut;
+    public event System.Action<Vector3> MarkCut; // [변경] 베인 대상 중 표식한 적만 (경로에서 스친 적 제외)
     const float SingleMarkDamage = 6f, SingleMarkPosture = 4f; // [변경] 부적 '일점 필살' 배율
 
     // Q를 누르고 있는 동안(자세·차지) 이펙트용 이벤트
@@ -467,11 +468,13 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
                 HitPoint = hit.Point,
                 Direction = hit.Direction
             };
-            if (stanceChain && Charms.Has(CharmId.SingleMark)) { info.Damage *= SingleMarkDamage; info.PostureDamage *= SingleMarkPosture; } // [변경] 부적 '일점 필살'
+            bool marked = stanceChain && stanceMarks.Contains(hit.Target);
+            if (marked && Charms.Has(CharmId.SingleMark)) { info.Damage *= SingleMarkDamage; info.PostureDamage *= SingleMarkPosture; } // [변경] 부적 '일점 필살': 표식한 적에게만
             if (stats != null) info = stats.Modify(info);
             hit.Target.ReceiveDamage(info);
             applied++;
             TargetCut?.Invoke(((Component)hit.Target).transform.position);
+            if (marked) MarkCut?.Invoke(((Component)hit.Target).transform.position);
         }
 
         if (applied > 0)

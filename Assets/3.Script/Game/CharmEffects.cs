@@ -94,7 +94,7 @@ public class CharmEffects : MonoBehaviour
 
     void OnEnable()
     {
-        if (skill != null) skill.TargetCut += OnTargetCut;
+        if (skill != null) { skill.TargetCut += OnTargetCut; skill.MarkCut += OnMarkCut; }
         if (parry != null) parry.Parried += OnCountered;
         if (kanpa != null) kanpa.Countered += OnCountered;
         if (dodge != null) dodge.JustDodged += OnJustDodged;
@@ -106,7 +106,7 @@ public class CharmEffects : MonoBehaviour
 
     void OnDisable()
     {
-        if (skill != null) skill.TargetCut -= OnTargetCut;
+        if (skill != null) { skill.TargetCut -= OnTargetCut; skill.MarkCut -= OnMarkCut; }
         if (parry != null) parry.Parried -= OnCountered;
         if (kanpa != null) kanpa.Countered -= OnCountered;
         if (dodge != null) dodge.JustDodged -= OnJustDodged;
@@ -119,15 +119,17 @@ public class CharmEffects : MonoBehaviour
     // ===== 섬뢰일도 =====
     void OnTargetCut(Vector3 cutPosition)
     {
-        if (Charms.Has(CharmId.SingleMark) && skill.ShowStanceMarks) // 표식 연쇄의 그 한 명
-        {
-            Sky(cutPosition, 1.8f, 3);
-            Shake(singleMarkShake);
-            Thunder(cutPosition, 1f);
-            DamageEvents.RaiseLabel(cutPosition + Vector3.up * 2.6f, "필살", LabelColor);
-            CharmHud.Pulse(CharmId.SingleMark);
-        }
         if (Charms.Has(CharmId.ChainSpread)) StartCoroutine(Spread(cutPosition, null, spreadHops, CharmId.ChainSpread, "전이"));
+    }
+
+    void OnMarkCut(Vector3 cutPosition) // 표식한 그 한 명 (경로에서 스친 적은 제외)
+    {
+        if (!Charms.Has(CharmId.SingleMark)) return;
+        Sky(cutPosition, 1.8f, 3);
+        Shake(singleMarkShake);
+        Thunder(cutPosition, 1f);
+        DamageEvents.RaiseLabel(cutPosition + Vector3.up * 2.6f, "필살", LabelColor);
+        CharmHud.Pulse(CharmId.SingleMark);
     }
 
     // 핵심: 한 적에서 다음 적으로 번개가 차례로 튐 (이미 맞은 적은 건너뜀)

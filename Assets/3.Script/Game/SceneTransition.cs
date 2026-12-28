@@ -48,7 +48,7 @@ public class SceneTransition : MonoBehaviour
 
         yield return Fade(0f, 1f, FadeOut);
 
-        if (keepSnapshot) { }
+        if (keepSnapshot) RunState.RestoreCharms(); // [변경] 부적은 저장본이 아니라 바로 바뀌므로 따로 되돌림
         else if (carryState) RunState.Capture();
         else RunState.Clear();
         if (GamePause.IsPaused) GamePause.Set(false);

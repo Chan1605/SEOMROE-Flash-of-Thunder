@@ -107,6 +107,7 @@ public class CharmPicker : MonoBehaviour
     void Pick(int index)
     {
         if (picked || index < 0 || index >= choices.Count) return;
+        if (SettingsMenuOpen() || SceneTransition.Busy) return; // [변경] 위에 설정 창이 열려 있거나 씬을 떠나는 중엔 고르지 않음 (설정 창이 뜬 채 게임이 풀리던 문제)
         picked = true;
         Charms.Equip(choices[index].id);
         StartCoroutine(Close());

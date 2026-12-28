@@ -16,6 +16,7 @@ public static class RunState
     static int level, xp;
     static Vector4 bonus;
     static readonly HashSet<string> flags = new HashSet<string>();
+    static readonly List<CharmId> charms = new List<CharmId>(); // 떠나기 직전 끼고 있던 부적 (연습장에서 돌아올 때 되돌림, 저장 파일엔 안 넣음)
 
     public static string SpawnAt { get; set; }
     public static float UltimateGauge { get; private set; } // 궁극기 게이지 (PlayerUltimate가 Start에서 읽음)
@@ -39,7 +40,8 @@ public static class RunState
         UltimateGauge = 0f;
         ThunderGauge = 0f;
         flags.Clear();
-        Charms.Clear(); // [변경] 새 판이면 부적도 비움
+        charms.Clear();
+        Charms.Clear(); // 새 판이면 부적도 비움
     }
 
     public static void Capture()
@@ -57,6 +59,9 @@ public static class RunState
         PlayerThunder thunder = Object.FindAnyObjectByType<PlayerThunder>();
         ThunderGauge = thunder != null ? thunder.Gauge : 0f; // 던전 → 흑뢰 등 씬을 넘어도 뇌기 유지
 
+        charms.Clear();
+        charms.AddRange(Charms.Equipped);
+
         PlayerStats stats = Object.FindAnyObjectByType<PlayerStats>();
         hasStats = stats != null;
         if (hasStats)
@@ -65,6 +70,13 @@ public static class RunState
             xp = stats.Xp;
             bonus = stats.Bonus;
         }
+    }
+
+    // [변경] 저장본의 부적으로 되돌림: 연습장에서 F8로 바꾼 부적을 본편에 가져오지 않게 (SceneTransition keepSnapshot)
+    public static void RestoreCharms()
+    {
+        Charms.Clear();
+        foreach (CharmId id in charms) Charms.Equip(id);
     }
 
     // 저장 파일(SaveGame)용: 지금 상태를 JSON으로 / JSON에서 되살림
