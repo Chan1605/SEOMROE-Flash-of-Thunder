@@ -101,6 +101,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     const float CorpseDelay = 2f;
     const float CorpseSinkTime = 1f;
     public void MarkTemporary() => temporary = true;
+    public bool IsCorpse => temporary && state == State.Dead; // 가라앉는 중인 시체 (부활하는 연습장 상대는 제외)
 
     System.Collections.IEnumerator SinkAndDestroy()
     {

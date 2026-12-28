@@ -69,7 +69,7 @@ public class BossDuel : MonoBehaviour
         Clear();
 
         // 다른 적은 잠시 숨김 (부활하는 수련 상대가 끼어들지 않게)
-        foreach (EnemySwordsman e in FindObjectsByType<EnemySwordsman>(FindObjectsSortMode.None)) Hide(e.gameObject);
+        foreach (EnemySwordsman e in FindObjectsByType<EnemySwordsman>(FindObjectsSortMode.None)) Hide(e);
         foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None)) Hide(d.gameObject);
 
         Transform player = health.transform;
@@ -133,6 +133,18 @@ public class BossDuel : MonoBehaviour
             if (go != null) go.SetActive(true);
         hidden.Clear();
         if (mode != null) mode.DuelRules = false;
+    }
+
+    // 가라앉는 중인 시체는 숨기면 지우는 코루틴이 끊겨, 도전이 끝날 때 선 채로 되살아나 남음 → 바로 지움
+    void Hide(EnemySwordsman e)
+    {
+        if (!e.IsCorpse)
+        {
+            Hide(e.gameObject);
+            return;
+        }
+        e.gameObject.SetActive(false); // 정리(OnDisable)는 새 적이 나오기 전에
+        Destroy(e.gameObject);
     }
 
     void Hide(GameObject go)

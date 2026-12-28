@@ -92,7 +92,7 @@ public class StealArena : MonoBehaviour
         BossDuel duel = GetComponent<BossDuel>();
         if (duel != null) duel.Cancel();
 
-        foreach (EnemySwordsman e in FindObjectsByType<EnemySwordsman>(FindObjectsSortMode.None)) Hide(e.gameObject);
+        foreach (EnemySwordsman e in FindObjectsByType<EnemySwordsman>(FindObjectsSortMode.None)) Hide(e);
         foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None)) Hide(d.gameObject);
 
         var body = health.GetComponent<CharacterController>(); // 가장자리에서 눌러도 늘 가운데에서 시작
@@ -255,6 +255,18 @@ public class StealArena : MonoBehaviour
         hidden.Clear();
         EnemySwordsman.MaxAttackers = savedAttackers;
         mode.DuelRules = false;
+    }
+
+    // 가라앉는 중인 시체는 숨기면 지우는 코루틴이 끊겨, 도전이 끝날 때 선 채로 되살아나 남음 → 바로 지움
+    void Hide(EnemySwordsman e)
+    {
+        if (!e.IsCorpse)
+        {
+            Hide(e.gameObject);
+            return;
+        }
+        e.gameObject.SetActive(false); // 정리(OnDisable)는 새 적이 나오기 전에
+        Destroy(e.gameObject);
     }
 
     void Hide(GameObject go)
