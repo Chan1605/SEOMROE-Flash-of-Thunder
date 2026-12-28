@@ -277,6 +277,47 @@ public static class ForestPackSetup
                 Prefabs("Foliage and Grass/Prefabs/prefab_{0}.prefab", "fern_01_1", "fern_01_2", "grass_01_1", "grass_02_1", "plant_01_1", "plant_02_1"),
                 Prefabs("Foliage and Grass/Prefabs/prefab_{0}.prefab", "shaggy_soldier_01_1"));
         }
+        UseVillageLayers(theme);
+    }
+
+    // [변경] 마을 전용 지형 레이어: 자갈이 캐릭터보다 두 배쯤 밝아 어두운 옷이 오려 붙인 것처럼 보였음 → 어둡게 · 요철과 광택을 줄임
+    // 던전 · 본편과 같은 레이어를 쓰므로 사본을 만들어 마을만 바꿈 (자갈의 자잘한 흰 점은 VillageGround가 플레이 중에 눌러 줌)
+    const string VillageSuffix = "_Village";
+
+    static void UseVillageLayers(ZoneTheme theme)
+    {
+        if (theme.name != "Village_Square") return;
+        theme.slopeLayer = VillageLayer(theme.slopeLayer);
+        theme.groundLayer = VillageLayer(theme.groundLayer);
+        theme.arenaLayer = VillageLayer(theme.arenaLayer);
+        theme.roadLayer = VillageLayer(theme.roadLayer);
+        theme.extraLayer = VillageLayer(theme.extraLayer);
+        theme.pondLayer = VillageLayer(theme.pondLayer);
+    }
+
+    static TerrainLayer VillageLayer(TerrainLayer source)
+    {
+        if (source == null || source.name.EndsWith(VillageSuffix)) return source; // 이미 마을 사본
+        string name = source.name.Replace("_Matte", "") + VillageSuffix;
+        string path = $"{LayerFolder}/{name}.terrainlayer";
+        var layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+        if (layer == null)
+        {
+            layer = Object.Instantiate(source);
+            AssetDatabase.CreateAsset(layer, path);
+        }
+        else EditorUtility.CopySerialized(source, layer);
+        layer.name = name;
+        Vector4 tint = source.diffuseRemapMax * 0.75f;
+        tint.w = source.diffuseRemapMax.w;
+        layer.diffuseRemapMax = tint;
+        layer.normalScale = 0.6f;
+        layer.smoothness = source.smoothness * 0.5f;
+        Vector4 max = source.maskMapRemapMax;
+        max.w *= 0.5f;
+        layer.maskMapRemapMax = max;
+        EditorUtility.SetDirty(layer);
+        return layer;
     }
 
     static Material SkyMaterial(string name, Color tint, float thickness, float sunSize, float exposure)
@@ -438,6 +479,7 @@ public static class ForestPackSetup
         theme.detailDistance = 70f;
         theme.slopeRocks = set.slopeRocks;
         theme.slopeRockCount = 14;
+        UseVillageLayers(theme);
         theme.reflectionProbe = true;
         theme.gateMaterial = set.lacquer;
         theme.gateTrimMaterial = set.blackWood;

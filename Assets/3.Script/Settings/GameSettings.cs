@@ -29,7 +29,8 @@ public static class GameSettings
 
     static bool loaded;
     static readonly List<Vector2Int> resolutions = new List<Vector2Int>();
-    static int resolutionIndex, fpsIndex = 1, antiAliasing = -1; // -1 = 카메라 원래 값 유지
+    const int DefaultAA = 2; // [변경] SMAA (예전 기본 = 카메라 값 = 꺼짐 → 칼 · 나뭇잎 · 캐릭터 윤곽이 계단처럼 보였음)
+    static int resolutionIndex, fpsIndex = 1, antiAliasing = DefaultAA;
     static bool stanceMono; // [변경] 기본 끔 (색 그대로)
     static bool windowed, vSync = true, showDamage, shadows = true; // 데미지 숫자 기본 끔
     static float brightness = 1f, sensitivity = 50f;
@@ -46,7 +47,7 @@ public static class GameSettings
     public static float Sensitivity { get { Load(); return sensitivity; } set { Load(); sensitivity = Mathf.Clamp(value, 1f, 100f); PlayerPrefs.SetFloat(SensKey, sensitivity); Changed?.Invoke(); } }
     public static bool StanceMonochrome { get { Load(); return stanceMono; } set { Load(); stanceMono = value; PlayerPrefs.SetInt(StanceMonoKey, value ? 1 : 0); Changed?.Invoke(); } } // [변경]
     public static bool ShowDamageNumbers { get { Load(); return showDamage; } set { Load(); showDamage = value; PlayerPrefs.SetInt(DamageKey, value ? 1 : 0); Changed?.Invoke(); } }
-    public static int AntiAliasing { get { Load(); return antiAliasing < 0 ? CameraAA() : antiAliasing; } set { Load(); antiAliasing = Mathf.Clamp(value, 0, AAOptions.Length - 1); PlayerPrefs.SetInt(AAKey, antiAliasing); ApplyCamera(); Changed?.Invoke(); } }
+    public static int AntiAliasing { get { Load(); return antiAliasing; } set { Load(); antiAliasing = Mathf.Clamp(value, 0, AAOptions.Length - 1); PlayerPrefs.SetInt(AAKey, antiAliasing); ApplyCamera(); Changed?.Invoke(); } }
     public static bool Shadows { get { Load(); return shadows; } set { Load(); shadows = value; PlayerPrefs.SetInt(ShadowKey, value ? 1 : 0); ApplyCamera(); Changed?.Invoke(); } }
 
     // 감도 50 = 원래 배속(1배). 1 → 0.25배, 100 → 2.5배
@@ -98,7 +99,7 @@ public static class GameSettings
         showDamage = PlayerPrefs.GetInt(DamageKey, 0) == 1;
         stanceMono = PlayerPrefs.GetInt(StanceMonoKey, 0) == 1; // [변경]
         PlayerPrefs.DeleteKey("Gameplay.EnhancedUi"); // 전/후 토글 삭제 → 예전에 저장된 값 정리
-        antiAliasing = PlayerPrefs.GetInt(AAKey, -1);
+        antiAliasing = Mathf.Clamp(PlayerPrefs.GetInt(AAKey, DefaultAA), 0, AAOptions.Length - 1);
         shadows = PlayerPrefs.GetInt(ShadowKey, 1) == 1;
     }
 
@@ -127,9 +128,9 @@ public static class GameSettings
         Sensitivity = 50f;
         ShowDamageNumbers = false;
         StanceMonochrome = false; // [변경]
-        Shadows = true;
-        antiAliasing = -1;
+        antiAliasing = DefaultAA;
         PlayerPrefs.DeleteKey(AAKey);
+        Shadows = true; // 여기서 카메라에 같이 적용됨
         AudioOptions.Master = 1f;
         AudioOptions.Sfx = 1f;
         AudioOptions.Bgm = 0.7f;
@@ -170,14 +171,7 @@ public static class GameSettings
         if (cam == null) return;
         var data = cam.GetUniversalAdditionalCameraData();
         if (data == null) return;
-        if (antiAliasing >= 0) data.antialiasing = (AntialiasingMode)antiAliasing; // Off·FXAA·SMAA·TAA 순서가 enum과 같음
+        data.antialiasing = (AntialiasingMode)antiAliasing; // Off·FXAA·SMAA·TAA 순서가 enum과 같음
         data.renderShadows = shadows;
-    }
-
-    static int CameraAA()
-    {
-        Camera cam = Camera.main;
-        var data = cam != null ? cam.GetUniversalAdditionalCameraData() : null;
-        return data != null ? Mathf.Clamp((int)data.antialiasing, 0, AAOptions.Length - 1) : 0;
     }
 }

@@ -106,7 +106,7 @@ public static class MapDressing
 
     class Mats
     {
-        public Material stone, wood, dark, red, roof, plaster, paper, straw, rune, charred;
+        public Material stone, wood, dark, red, roof, plaster, paper, paperHouse, straw, rune, charred;
     }
 
     static Mats LoadMats()
@@ -118,8 +118,9 @@ public static class MapDressing
             dark = Load("Torii_Black"),
             red = Load("Torii_Lacquer"),
             roof = Load("Shrine_Roof"),
-            plaster = Lit("Plaster", new Color(0.74f, 0.7f, 0.62f), 0.08f),
+            plaster = Lit("Plaster", new Color(0.37f, 0.35f, 0.31f), 0.08f), // [변경] 밝기 절반 (밤 마을에서 흰 벽이 캐릭터보다 튀었음)
             paper = Glow("Paper_Glow", new Color(1f, 0.78f, 0.5f), 1.6f),
+            paperHouse = Glow("Paper_House", new Color(1f, 0.78f, 0.5f), 0.96f), // [변경] 집 문 · 창 전용 (석등보다 어둡게)
             straw = Lit("Straw_Rope", new Color(0.62f, 0.52f, 0.32f), 0.05f),
             rune = Glow("Thunder_Rune", new Color(0.55f, 0.62f, 1f), 3f),
             charred = Lit("Charred", new Color(0.07f, 0.065f, 0.06f), 0.15f),
@@ -188,7 +189,7 @@ public static class MapDressing
         Wall(t, m, "Wall_FrontR", new Vector3(1f + side * 0.5f, wallY, D * 0.5f), new Vector3(side, H, 0.14f), true);
 
         // 문 (창호지 미닫이 2짝) + 문틀
-        Box(t, "Door", new Vector3(0f, floorY + 1.05f, D * 0.5f), new Vector3(2f, 2.1f, 0.06f), m.paper, false);
+        Box(t, "Door", new Vector3(0f, floorY + 1.05f, D * 0.5f), new Vector3(2f, 2.1f, 0.06f), m.paperHouse, false);
         Box(t, "DoorFrame_Top", new Vector3(0f, floorY + 2.15f, D * 0.5f + 0.04f), new Vector3(2.1f, 0.1f, 0.1f), m.dark, false);
         Box(t, "DoorFrame_Mid", new Vector3(0f, floorY + 1.05f, D * 0.5f + 0.05f), new Vector3(0.06f, 2.1f, 0.06f), m.dark, false);
         for (int i = 1; i <= 4; i++)
@@ -236,7 +237,7 @@ public static class MapDressing
     static void Window(Transform t, Mats m, Vector3 center, bool alongX)
     {
         Vector3 size = alongX ? new Vector3(1.1f, 0.65f, 0.16f) : new Vector3(0.16f, 0.65f, 1.1f);
-        Box(t, "Window", center, size, m.paper, false);
+        Box(t, "Window", center, size, m.paperHouse, false);
         for (int i = -1; i <= 1; i++)
         {
             Vector3 offset = alongX ? new Vector3(i * 0.32f, 0f, 0.06f * Mathf.Sign(center.z)) : new Vector3(0.06f * Mathf.Sign(center.x), 0f, i * 0.32f);

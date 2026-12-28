@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 // 캐릭터 보조광: 플레이어만 비추는 앞쪽 보조광(그늘에서도 얼굴 · 옷이 보이게) + 뒤쪽 테두리 빛(실루엣)
 // URP 렌더링 레이어로 플레이어 렌더러에만 닿게 함 → 배경 밝기는 그대로. 위치는 카메라 기준으로 매 프레임 따라감
@@ -8,6 +9,8 @@ public class PlayerRimLight : MonoBehaviour
     [SerializeField] float height = 1.3f;
     [SerializeField] Color fillColor = new Color(0.92f, 0.88f, 0.82f);
     [SerializeField] float fillIntensity = 0.9f;
+    [SerializeField] Color villageFillColor = new Color(0.72f, 0.8f, 0.95f); // [변경] 마을은 달빛 쪽으로 약하게 (따뜻한 빛이 밤 배경과 어긋나 보였음)
+    [SerializeField] float villageFillIntensity = 0.45f;
     [SerializeField] float fillRange = 4f;
     [SerializeField] Color rimColor = new Color(0.55f, 0.72f, 1f);
     [SerializeField] float rimIntensity = 2.2f;
@@ -20,7 +23,8 @@ public class PlayerRimLight : MonoBehaviour
     {
         mask = 1u << renderingLayer;
         Tag();
-        fill = MakeLight("PlayerFillLight", fillColor, fillIntensity, fillRange);
+        bool village = gameObject.scene.name == VillagePortal.VillageScene;
+        fill = MakeLight("PlayerFillLight", village ? villageFillColor : fillColor, village ? villageFillIntensity : fillIntensity, fillRange);
         //rim = MakeLight("PlayerRimLight", rimColor, rimIntensity, rimRange);
     }
 
@@ -44,7 +48,8 @@ public class PlayerRimLight : MonoBehaviour
         light.intensity = intensity;
         light.range = range;
         light.shadows = LightShadows.None;
-        light.renderingLayerMask = (int)mask; // 플레이어 렌더러에만
+        // [변경] URP는 Light.renderingLayerMask가 아니라 이 값을 읽음 → 예전엔 바닥 · 주변 소품까지 같이 비췄음
+        light.GetUniversalAdditionalLightData().renderingLayers = mask; // 플레이어 렌더러에만
         return light;
     }
 

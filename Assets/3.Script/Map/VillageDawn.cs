@@ -27,7 +27,7 @@ public class VillageDawn : MonoBehaviour
     [Header("Fog · Ambient")]
     public Color fogColor = new Color(0.66f, 0.6f, 0.58f);
     public float fogDensity = 0.011f;
-    public float ambientIntensity = 1f;
+    public float ambientIntensity = 1.5f; // [변경] 1 → 1.5 (마을 바닥 · 벽을 어둡게 한 만큼 새벽 그늘을 보충)
     [Header("Grade (밤 색보정 위에 덮음)")]
     public float postExposure = 0.45f;
     public float contrast = 8f;

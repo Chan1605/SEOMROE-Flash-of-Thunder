@@ -34,11 +34,11 @@ MonoBehaviour:
   pathMeander: 0
   corridorFade: 6
   valleyWidth: 26
-  slopeLayer: {fileID: 8574412962073106934, guid: 380990e4011ae7f468c10aa1fd332b23, type: 2}
-  groundLayer: {fileID: 8574412962073106934, guid: 36273d67e33888e4bbc83a3981f39243, type: 2}
-  arenaLayer: {fileID: 8574412962073106934, guid: 0e6bd9ceeb5bf204c814c5ee7afd2c81, type: 2}
-  roadLayer: {fileID: 8574412962073106934, guid: ef0b183765135b64d80adee5c961998b, type: 2}
-  extraLayer: {fileID: 8574412962073106934, guid: db7bfdeb004c35a45baa5a40a7787b7f, type: 2}
+  slopeLayer: {fileID: 8574412962073106934, guid: 5f99deca595d13a459ce3eefa9fe748c, type: 2}
+  groundLayer: {fileID: 8574412962073106934, guid: b6f5cfa5b50080e409521986c16a18cd, type: 2}
+  arenaLayer: {fileID: 8574412962073106934, guid: 99500d946a680ad43bc540eddf2e280f, type: 2}
+  roadLayer: {fileID: 8574412962073106934, guid: 93253a9f7457fed4aa73746a89bee10a, type: 2}
+  extraLayer: {fileID: 8574412962073106934, guid: 9b60c983bb07db745ad63be7f9278705, type: 2}
   extraAmount: 0.7
   wallRocks:
   - {fileID: 8745562623447073471, guid: 244fe7240ba55ae4aab622581df24828, type: 3}
@@ -190,7 +190,7 @@ MonoBehaviour:
     radius: 6.5
   pondDepth: 0.7
   waterMaterial: {fileID: 2100000, guid: 9f6aa0a0bf0e6ad4ea6dbe28145cf621, type: 2}
-  pondLayer: {fileID: 8574412962073106934, guid: ef0b183765135b64d80adee5c961998b, type: 2}
+  pondLayer: {fileID: 8574412962073106934, guid: 93253a9f7457fed4aa73746a89bee10a, type: 2}
   pondStones:
   - {fileID: 8745562623447073471, guid: 244fe7240ba55ae4aab622581df24828, type: 3}
   - {fileID: 1236898795652179981, guid: 4de5798c58a725e45b59a64a9cbae3d8, type: 3}
