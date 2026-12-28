@@ -59,11 +59,11 @@ public class HitFeedback : MonoBehaviour
     [SerializeField] GameObject boltPrefab;
     [SerializeField] float sparkSpread = 0.9f;
     [SerializeField] LightningBoltStyle sparkStyle = DefaultSparkStyle();
-    [SerializeField] LightningBoltStyle streakStyle = DefaultStreakStyle();
+
     [SerializeField] LightningBoltStyle playerSparkStyle = DefaultPlayerSparkStyle();
 
     LightningBoltPrefabScriptBase sparkBolt;
-    LightningBoltPrefabScriptBase streakBolt;
+
     LightningBoltPrefabScriptBase playerSparkBolt;
 
     float hitStopEnd;
@@ -84,7 +84,7 @@ public class HitFeedback : MonoBehaviour
 
         // 번개 오브젝트는 종류별로 하나씩 만들어 두고 Trigger만 반복 (UseGameTime=false라 히트스톱 중에도 정상 속도로 보임)
         sparkBolt = LightningFactory.Create(boltPrefab, "HitSparkLightning", sparkStyle);
-        streakBolt = LightningFactory.Create(boltPrefab, "HitStreakLightning", streakStyle);
+
         playerSparkBolt = LightningFactory.Create(boltPrefab, "PlayerHitSparkLightning", playerSparkStyle);
     }
 
@@ -172,8 +172,8 @@ public class HitFeedback : MonoBehaviour
         return null;
     }
 
-    // 핵심: 한 지점에서 짧은 번개 여러 줄을 방사.
-    // sprayDir이 0이면 사방, 아니면 그 방향 반구 쪽으로 퍼짐. streak > 0이면 공격 방향에 수직(가로)으로 긴 한 줄을 추가해 베인 느낌을 줌
+    // 핵심: 한 지점에서 짧은 번개 여러 줄 + 불꽃을 방사.
+    // sprayDir이 0이면 사방, 아니면 그 방향 반구 쪽으로 퍼짐. streak > 0이면 몸을 가로지르는 벤 자국(StealFx.Cut)을 더해 베인 느낌을 줌
     void Sparks(LightningBoltPrefabScriptBase bolt, Vector3 point, Vector3 sprayDir, int count, float radius, float streak, Vector3 attackDir)
     {
         if (!enableEffects || bolt == null) return;
@@ -187,13 +187,9 @@ public class HitFeedback : MonoBehaviour
             bolt.Trigger(point, point + d * Random.Range(radius * 0.5f, radius));
         }
 
-        if (streak <= 0f || streakBolt == null) return;
-
-        Vector3 side = Vector3.Cross(Vector3.up, attackDir);
-        if (side.sqrMagnitude < 0.0001f) side = transform.right;
-        side = (side.normalized + Vector3.up * Random.Range(-0.5f, 0.5f)).normalized;
-        float half = streak * 0.5f;
-        streakBolt.Trigger(point - side * half, point + side * half);
+        StealFx.Palette palette = bolt == playerSparkBolt ? StealFx.Foe : StealFx.Blue;
+        StealFx.Spray(point, baseDir, count * 4, omni ? 9f : 6.5f, palette);
+        if (streak > 0f && attackDir.sqrMagnitude > 0.0001f) StealFx.Cut(point, attackDir.normalized, streak * 1.4f, palette, true);
     }
 
     void Spawn(GameObject prefab, Vector3 position, Quaternion rotation, float scale)
@@ -253,12 +249,6 @@ public class HitFeedback : MonoBehaviour
         lightRange = 2.5f, lightIntensity = 1.2f, lightPercent = 0.06f
     };
 
-    static LightningBoltStyle DefaultStreakStyle() => new LightningBoltStyle
-    {
-        width = new Vector2(0.025f, 0.04f), duration = new Vector2(0.08f, 0.12f), generations = 5,
-        chaos = 0.18f, forkedness = 0.35f, intensity = 3.5f, glowIntensity = 1.6f, glowWidth = 5f,
-        lightRange = 4f, lightIntensity = 2f, lightPercent = 0.1f
-    };
 
     static LightningBoltStyle DefaultPlayerSparkStyle() => new LightningBoltStyle
     {
@@ -275,7 +265,7 @@ public class HitFeedback : MonoBehaviour
         UnityEditor.Undo.RecordObject(this, "Reset Spark Styles");
 #endif
         sparkStyle = DefaultSparkStyle();
-        streakStyle = DefaultStreakStyle();
+
         playerSparkStyle = DefaultPlayerSparkStyle();
 #if UNITY_EDITOR
         UnityEditor.EditorUtility.SetDirty(this);

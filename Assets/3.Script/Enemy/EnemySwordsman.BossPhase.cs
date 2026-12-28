@@ -114,7 +114,7 @@ public partial class EnemySwordsman
                 Attacker = gameObject,
                 Damage = data.WaveDamage * DamageMul,
                 Weight = AttackWeight.Heavy
-            }, waveVisual, waveHitVfx, telegraphMaterial, true);
+            }, true);
         }
         BossSound(BossSfx.Cue.Wave);
     }

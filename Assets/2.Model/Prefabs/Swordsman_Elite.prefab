@@ -65,6 +65,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 34ecbd470094feb45bc26879839f1246, type: 2}
     - target: {fileID: 5534474880986429457, guid: ad4a924e586b55e45886c9dbfc93448e, type: 3}
+      propertyPath: waverFrom
+      value: 
+      objectReference: {fileID: 1051616137314594360, guid: 21cfbd02f8e96c047952156f1cdd5b4e, type: 3}
+    - target: {fileID: 5534474880986429457, guid: ad4a924e586b55e45886c9dbfc93448e, type: 3}
       propertyPath: bodyTint.b
       value: 0.06
       objectReference: {fileID: 0}

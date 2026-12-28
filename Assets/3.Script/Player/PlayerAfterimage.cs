@@ -14,6 +14,7 @@ public class PlayerAfterimage : MonoBehaviour
         public MeshRenderer[] Renderers;
         public float Age;
         public bool Alive;
+        public Color Tint;
     }
 
     [SerializeField] Material material;
@@ -30,6 +31,7 @@ public class PlayerAfterimage : MonoBehaviour
 
     float emitUntil;
     float emitTimer;
+    Color emitColor;
     int next;
 
     public bool IsEmitting => Time.unscaledTime < emitUntil;
@@ -70,7 +72,7 @@ public class PlayerAfterimage : MonoBehaviour
             emitTimer -= dt;
             if (emitTimer <= 0f)
             {
-                Spawn();
+                Spawn(emitColor);
                 emitTimer = interval;
             }
         }
@@ -88,17 +90,22 @@ public class PlayerAfterimage : MonoBehaviour
             }
 
             float k = 1f - g.Age / lifetime;
-            SetAlpha(g, color.a * k * k);
+            SetAlpha(g, g.Tint.a * k * k);
         }
     }
 
-    public void Emit(float duration)
+    public void Emit(float duration) => Emit(duration, color);
+
+    public void Emit(float duration, Color tint) // [변경] 빼앗은 기술은 붉은 잔상
     {
+        emitColor = tint;
         if (!IsEmitting) emitTimer = 0f;
         emitUntil = Mathf.Max(emitUntil, Time.unscaledTime + duration);
     }
 
-    public void Spawn()
+    public void Spawn() => Spawn(color);
+
+    public void Spawn(Color tint)
     {
         if (material == null || pool.Count == 0) return;
 
@@ -132,7 +139,8 @@ public class PlayerAfterimage : MonoBehaviour
         g.Age = 0f;
         g.Alive = true;
         g.Root.SetActive(true);
-        SetAlpha(g, color.a);
+        g.Tint = tint;
+        SetAlpha(g, tint.a);
     }
 
     Ghost CreateGhost(int index)
@@ -183,7 +191,7 @@ public class PlayerAfterimage : MonoBehaviour
 
     void SetAlpha(Ghost g, float alpha)
     {
-        Color c = color;
+        Color c = g.Tint;
         c.a = alpha;
         block.SetColor(BaseColorId, c);
         foreach (MeshRenderer r in g.Renderers) r.SetPropertyBlock(block);

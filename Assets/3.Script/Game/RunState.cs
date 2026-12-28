@@ -22,6 +22,8 @@ public static class RunState
     public static string SpawnAt { get; set; }
     public static float UltimateGauge { get; private set; } // 궁극기 게이지 (PlayerUltimate가 Start에서 읽음)
     public static float ThunderGauge { get; private set; }  // 뇌기 (PlayerThunder가 Start 다음 프레임에 읽음 — 수련 패시브로 칸이 늘어난 뒤)
+    public static StolenArt Stolen { get; private set; }    // [변경] 빼앗아 든 기술 (PlayerSteal이 붙을 때 읽음)
+    static int[] artLevels;                                  // [변경] 떠나기 직전 기술 강화 단계 (ArtUpgrades)
     public static bool HasFlag(string flag) => flags.Contains(flag);
     public static void SetFlag(string flag) => flags.Add(flag);
 
@@ -40,6 +42,9 @@ public static class RunState
         unlocked.Clear();
         UltimateGauge = 0f;
         ThunderGauge = 0f;
+        Stolen = StolenArt.None;
+        artLevels = null;
+        ArtUpgrades.Load(null);
         flags.Clear();
         charms.Clear();
         charmLevels.Clear();
@@ -61,7 +66,11 @@ public static class RunState
         PlayerThunder thunder = Object.FindAnyObjectByType<PlayerThunder>();
         ThunderGauge = thunder != null ? thunder.Gauge : 0f; // 던전 → 흑뢰 등 씬을 넘어도 뇌기 유지
 
-        Charms.EndTrial(); // [변경] 시련 도중 떠나면 시련에서 얻은 부적은 두고 감
+        if (PlayerSteal.TryGetCarried(out StolenArt art)) Stolen = art; // [변경] 마을처럼 강탈이 없는 곳에선 들고 온 것을 그대로 둠
+
+        Charms.EndTrial(); // [변경] 시련 도중 떠나면 시련에서 얻은 부적 · 강화는 두고 감
+        ArtUpgrades.EndTrial();
+        artLevels = ArtUpgrades.Save();
         charms.Clear();
         charmLevels.Clear();
         foreach (CharmId id in Charms.Equipped)
@@ -80,9 +89,10 @@ public static class RunState
         }
     }
 
-    // [변경] 저장본의 부적으로 되돌림: 연습장에서 F8로 바꾼 부적을 본편에 가져오지 않게 (SceneTransition keepSnapshot)
+    // [변경] 저장본의 부적 · 기술 강화로 되돌림: 연습장에서 F8로 바꾼 것을 본편에 가져오지 않게 (SceneTransition keepSnapshot)
     public static void RestoreCharms()
     {
+        ArtUpgrades.Load(artLevels);
         Charms.Clear();
         for (int i = 0; i < charms.Count; i++) Charms.Equip(charms[i], charmLevels[i]);
     }
@@ -101,6 +111,8 @@ public static class RunState
         public string[] flags;
         public float ultimate;
         public int[] charms, charmLevels; // [변경] 예전 저장본엔 없음 → 빈 부적
+        public int stolen; // [변경] 예전 저장본엔 없음 → 없음(0)
+        public int[] artLevels; // [변경] 예전 저장본엔 없음 → 강화 없음
     }
 
     public static string ToJson()
@@ -118,6 +130,8 @@ public static class RunState
             ultimate = UltimateGauge,
             charms = charms.ConvertAll(id => (int)id).ToArray(),
             charmLevels = charmLevels.ToArray(),
+            stolen = (int)Stolen,
+            artLevels = artLevels,
         };
         return JsonUtility.ToJson(s);
     }
@@ -136,6 +150,8 @@ public static class RunState
         bonus = s.bonus;
         if (s.flags != null) foreach (string f in s.flags) flags.Add(f);
         UltimateGauge = s.ultimate;
+        Stolen = System.Enum.IsDefined(typeof(StolenArt), s.stolen) ? (StolenArt)s.stolen : StolenArt.None;
+        artLevels = s.artLevels; // 부적과 같이 RestoreCharms가 끼움
         // [변경] 부적: 여기선 목록만 채움 → 씬을 옮길 때 SceneTransition(keepSnapshot)이 RestoreCharms로 끼움
         if (s.charms != null)
             for (int i = 0; i < s.charms.Length; i++)

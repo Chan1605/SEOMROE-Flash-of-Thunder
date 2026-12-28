@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// 구역 평가: 구역(시련은 부적과 부적 사이)마다 얼마나 잘 싸웠는지 → 부적 선택지가 좋아짐 (CharmPicker)
-//  S: 4장 중 1개 + 한 장은 특상(한 단계 위) · A: 3장 + 특상 한 장 · B: 3장
+// 구역 평가: 구역(시련은 강화와 강화 사이)마다 얼마나 잘 싸웠는지 → 강화 선택지가 좋아짐 (ArtPicker)
+//  S: 4장 중 1개 + 한 장은 특상(처음부터 Ⅱ) · A: 3장 + 특상 한 장 · B: 3장
 // 세는 일은 RunRecord가 이미 하므로 시작할 때 값을 적어 두고 차이만 봄
 public static class ZoneGrade
 {
@@ -42,14 +42,18 @@ public static class ZoneGrade
 
     static void OnFightStarted(ZoneArena arena)
     {
-        if (arena.Endless) Charms.BeginTrial();
+        if (arena.Endless) { Charms.BeginTrial(); ArtUpgrades.BeginTrial(); }
         // 같은 구역에서 다시 시작하면 재도전 횟수는 이어서 셈 (시련은 매번 새 도전)
         if (arena != zone || arena.Endless) deaths = Record != null ? Record.Deaths : 0;
         zone = arena;
         Mark();
     }
 
-    static void OnTrialEnded(int reached, bool best) => Charms.EndTrial();
+    static void OnTrialEnded(int reached, bool best)
+    {
+        Charms.EndTrial();
+        ArtUpgrades.EndTrial();
+    }
 
     static void OnKilled(EnemySwordsman e)
     {

@@ -118,10 +118,10 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     // 시련 모드: 웨이브가 오를수록 체력·공격력·경험치 배율. 생성 직후(Start 전) 호출
     float healthScale = 1f, damageScale = 1f, xpScale = 1f;
     // 구역 강도: 지금 배율에 곱함 (생성 직후. 던전 중간보스 · 시련은 뒤에서 ApplyScaling으로 덮어씀)
-    public void MultiplyScaling(float strength)
+    public void MultiplyScaling(float healthStrength, float damageStrength) // [변경] 체력 · 공격력 따로
     {
-        healthScale *= Mathf.Max(0.1f, strength);
-        damageScale *= Mathf.Max(0.1f, strength);
+        healthScale *= Mathf.Max(0.1f, healthStrength);
+        damageScale *= Mathf.Max(0.1f, damageStrength);
     }
 
     float DamageMul => damageScale * (data != null ? data.AttackPower : 1f); // 종류별 공격력 × 구역 · 시련 배율
@@ -175,6 +175,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
 
         bodyRenderers = animator != null ? animator.GetComponentsInChildren<Renderer>() : new Renderer[0];
         block = new MaterialPropertyBlock();
+        InitWaver(); // [변경] 정예는 보스 검기를 빌려 씀
 
         homePosition = transform.position;
         homeRotation = transform.rotation;
@@ -271,6 +272,11 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
             return;
         }
         if (CanTakeToken() && TryStartCharge(dist)) // 돌진도 공격 차례가 있어야
+        {
+            TryTakeToken();
+            return;
+        }
+        if (CanTakeToken() && TryStartWave(dist)) // [변경] 정예의 검기
         {
             TryTakeToken();
             return;
@@ -400,7 +406,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         lastHitDirection = info.Direction; // 쓰러지는 방향
         if (TryBlock(info)) return HitResult.Blocked; // 방패병 정면 가드 (붕괴 조건이면 가드를 깨고 피해는 그대로)
         if (IsBoss) return BossReceiveDamage(info); // 보스는 경직 없이 체간만 쌓임
-        info = ResistKill(info); // 정예 · 방패병 · 돌격병은 섬뢰일도에 즉사하지 않음
+        info = SoftenExecution(ResistKill(info)); // 정예 · 방패병 · 돌격병은 섬뢰일도에, 수문장은 처형에도 즉사하지 않음
 
         DamageEvents.Raise(transform.position + Vector3.up * 2f, info); // 데미지 숫자
         health -= info.Damage;

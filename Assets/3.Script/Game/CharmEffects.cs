@@ -158,7 +158,7 @@ public class CharmEffects : MonoBehaviour
         Vector3 p = enemy.transform.position;
         Sky(p, 1.6f, 3);
         float radius = Charms.BoltRadius, splash = Charms.BoltSplash;
-        WaveFx.Ring(p, radius);
+        StealFx.Shock(p, radius, 1f, StealFx.Gold);
         Thunder(p, 1f);
         Shake(0.3f);
         Zap(enemy, Charms.BoltDamage, parryBoltPosture, true, false);
@@ -221,7 +221,7 @@ public class CharmEffects : MonoBehaviour
 
         // 모아 둔 피해를 둘레 낙뢰 + 금빛 중심으로 한 번에
         Vector3 center = transform.position;
-        WaveFx.Ring(center, storedRadius);
+        StealFx.Shock(center, storedRadius, 1.3f, StealFx.Gold);
         Sky(center, 2.2f, 4);
         for (int i = 0; i < 8; i++)
         {
@@ -280,7 +280,7 @@ public class CharmEffects : MonoBehaviour
         // [변경] Ⅱ단계부터: 끝나는 순간 주변 낙뢰
         float burst = Charms.OverloadBurst;
         if (burst <= 0f) return;
-        WaveFx.Ring(transform.position, overloadRadius);
+        StealFx.Shock(transform.position, overloadRadius, 1f, StealFx.Gold);
         Thunder(transform.position, 0.9f);
         Shake(0.35f);
         foreach (EnemySwordsman e in NearestList(transform.position, overloadRadius, 99, null))

@@ -510,7 +510,7 @@ public class PlayerChargeAttack : MonoBehaviour
     }
 
     // 벽에 막히면 그 앞에서 멈춤. 적과 바닥은 무시 (PlayerSkill과 같은 규칙)
-    Vector3 ClampByObstacles(Vector3 start, Vector3 end)
+    public Vector3 ClampByObstacles(Vector3 start, Vector3 end)
     {
         Vector3 delta = Flat(end - start);
         float distance = delta.magnitude;

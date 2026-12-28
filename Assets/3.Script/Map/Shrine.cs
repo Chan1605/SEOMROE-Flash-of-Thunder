@@ -61,11 +61,13 @@ public class Shrine : MonoBehaviour
             menu.SetPrompt(this, near);
         }
 
+        if (near) PlayerSteal.HoldKey(); // [변경] 화톳불 앞에서는 E가 휴식
         if (!close || GamePause.IsPaused || menu.IsOpen) return;
         Keyboard kb = Keyboard.current;
         if (kb == null || !kb.eKey.wasPressedThisFrame) return;
         if (fighting) // 눌러도 회복 · 스킬트리 없이 안내만
         {
+            if (PlayerSteal.HasArt) return; // [변경] 전투 중 E는 빼앗은 기술
             DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.2f, "전투 중에는 쉴 수 없다", new Color(1f, 0.6f, 0.4f));
             return;
         }

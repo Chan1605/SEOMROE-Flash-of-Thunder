@@ -1,46 +1,33 @@
 using UnityEngine;
 
-// 보스 검기: 일직선으로 날아가며 닿은 플레이어에게 한 번 피해 (회피 무적이면 통과)
+// 보스 · 정예 검기: 일직선으로 날아가며 닿은 플레이어에게 한 번 피해 (회피 무적이면 통과)
 // [변경] 검기 패링: 닿기 직전 우클릭(PlayerParry가 IAttackThreat로 찾음) → 패링 연출 · 소리와 함께 검기를 되받아쳐 보스에게 날림
 //  되받은 검기는 금빛 · 푸른색으로 바뀌고 보스를 살짝 따라가 맞으면 피해 + 체간. reflect를 끄면 그 자리에서 사라지기만 함. 땅 검기(팔방)는 패링 불가
 // 적 시간(CombatTime)을 따라 느려짐 → 저스트 회피 슬로 중에도 맞춰 느려짐
-// ground: 땅에 붙어 기어가는 검기 (2페이즈 팔방) — 땅에서 솟은 세로 날 · 지형 높이를 따라감 · 바닥에 붉은 균열 자국 · 흙먼지와 불티
-// 흑뢰 색: 검기 입자를 진홍 ~ 검붉은 색으로 다시 칠하고, 뒤로 검은 연기 꼬리를 남김
+// ground: 땅에 붙어 기어가는 검기 (2페이즈 팔방) — 땅에서 솟은 세로 날 · 지형 높이를 따라감 · 밑동에서 흙먼지와 불티
+// [변경] 모습은 공용 이펙트 StealFx: 빼앗은 검기와 같은 모양에 더 밝은 붉은색 (빼앗으면 바로 이 기술임을 알아보게). 바닥 선 자국은 없앰
 public class BossSwordWave : MonoBehaviour, IAttackThreat
 {
     public static readonly System.Collections.Generic.List<BossSwordWave> Active = new System.Collections.Generic.List<BossSwordWave>(); // [변경] PlayerParry가 검색
     const float ReflectSpeedScale = 1.35f;
     const float ReflectTurnSpeed = 2.5f; // 라디안/초 — 보스가 옆으로 움직여도 살짝 따라감
-    static readonly Color ReflectA = new Color(2.6f, 2f, 0.6f);   // 금빛
-    static readonly Color ReflectB = new Color(0.45f, 0.85f, 2.4f); // 푸른빛
-
-    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     const float GroundHalfWidth = 0.55f;  // 세로 날 판정 반폭
-    const float GroundBladeScale = 0.85f;
-    const float GroundBladeLift = 0.9f;   // 세로 날 가운데 높이 (아래 끝이 바닥)
+    const float GroundBladeSize = 1.35f;  // 세로 날 반높이
+    const float GroundBladeLift = 0.95f;  // 세로 날 가운데 높이 (아래 끝이 바닥)
 
     readonly Collider[] buffer = new Collider[16];
     Transform owner;
     DamageInfo info;
-    float speed, range, halfWidth, traveled;
+    float speed, range, halfWidth, traveled, age, puffAt, boltAt;
     bool touched, done, ground;
-    ParticleSystem trail;
-    static Material trailMaterial;
-    GameObject hitVfx;
-    Material ownMaterial;
-    GameObject visual;
+    StealFx fx;
     // [변경] 패링 · 되받아치기
     bool parryable, reflect, reflected;
     float reflectDamage, reflectPosture;
     GameObject reflectedBy;
     Vector3 lastQuery;
 
-    public static BossSwordWave Fire(GameObject owner, Vector3 position, Vector3 direction, float speed, float range, float width,
-        DamageInfo info, GameObject visualPrefab, GameObject hitVfx, Material fallbackMaterial) =>
-        Fire(owner, position, direction, speed, range, width, info, visualPrefab, hitVfx, fallbackMaterial, false);
-
-    public static BossSwordWave Fire(GameObject owner, Vector3 position, Vector3 direction, float speed, float range, float width,
-        DamageInfo info, GameObject visualPrefab, GameObject hitVfx, Material fallbackMaterial, bool ground) // [변경] 만든 검기를 돌려줌 (패링 설정용)
+    public static BossSwordWave Fire(GameObject owner, Vector3 position, Vector3 direction, float speed, float range, float width, DamageInfo info, bool ground = false) // [변경] 만든 검기를 돌려줌 (패링 설정용)
     {
         var go = new GameObject("BossSwordWave");
         go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction, Vector3.up));
@@ -50,40 +37,17 @@ public class BossSwordWave : MonoBehaviour, IAttackThreat
         wave.speed = speed;
         wave.range = range;
         wave.halfWidth = ground ? Mathf.Min(width * 0.5f, GroundHalfWidth) : width * 0.5f; // 세로 날은 판정 폭도 좁게
-        wave.hitVfx = hitVfx;
         wave.ground = ground;
-        if (ground)
-        {
-            wave.SnapToGround();
-            wave.trail = GroundTrail(go.transform, width);
-            GroundScar(go.transform);
-        }
+        if (ground) wave.SnapToGround();
 
-        if (visualPrefab != null)
-        {
-            GameObject visual = Instantiate(visualPrefab, go.transform, false);
-            wave.visual = visual;
-            Recolor(visual);
-            DarkTrail(go.transform, width);
-            if (ground) // 가로 초승달을 90도 세워 바닥에서 솟은 세로 날로 (아래 끝이 땅에 닿게)
-            {
-                visual.transform.localRotation = Quaternion.Euler(0f, 0f, 90f) * visual.transform.localRotation;
-                visual.transform.localScale *= GroundBladeScale;
-                visual.transform.localPosition = Vector3.up * GroundBladeLift;
-            }
-            return wave;
-        }
-
-        // 기본 모양: 가로로 넓은 얇은 붉은 판
-        GameObject blade = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(blade.GetComponent<Collider>());
-        blade.transform.SetParent(go.transform, false);
-        blade.transform.localScale = new Vector3(width, 0.08f, 0.35f);
-        var r = blade.GetComponent<Renderer>();
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        wave.ownMaterial = new Material(fallbackMaterial != null ? fallbackMaterial : BossTelegraph.RuntimeMaterial());
-        wave.ownMaterial.SetColor(BaseColorId, new Color(1f, 0.2f, 0.15f, 0.8f));
-        r.sharedMaterial = wave.ownMaterial;
+        // 모습은 자식으로: 가로 초승달 / 90도 세워 바닥에서 솟은 세로 날
+        float half = ground ? GroundBladeSize : wave.halfWidth * 1.1f;
+        var size = new Vector3(half, half * (ground ? 0.8f : 1.1f), half);
+        wave.fx = StealFx.Blade("Blade", go.transform.position, go.transform.rotation, size, 2, ground ? 0.55f : 0.6f, StealFx.Foe);
+        wave.fx.transform.SetParent(go.transform, true);
+        wave.fx.transform.localPosition = ground ? Vector3.up * GroundBladeLift : Vector3.zero;
+        wave.fx.transform.localRotation = Quaternion.Euler(0f, 0f, ground ? 90f : Random.Range(-14f, 14f));
+        wave.Look(0f);
         return wave;
     }
 
@@ -145,9 +109,7 @@ public class BossSwordWave : MonoBehaviour, IAttackThreat
         traveled = 0f;
         range = to.magnitude + 8f;
         speed *= ReflectSpeedScale;
-        if (visual != null) Recolor(visual, ReflectA, ReflectB);
-        Transform smoke = transform.Find("DarkTrail"); // 검은 연기 꼬리는 보스 검기 표시라 끔
-        if (smoke != null) smoke.GetComponent<ParticleSystem>().Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        fx.Repaint(StealFx.Gold);
     }
 
     void Update()
@@ -161,6 +123,9 @@ public class BossSwordWave : MonoBehaviour, IAttackThreat
         transform.position += transform.forward * step;
         if (ground) SnapToGround();
         traveled += step;
+        age += Time.deltaTime;
+        Look(Mathf.Clamp01((traveled / range - 0.85f) / 0.15f));
+        Trail(step);
         if (traveled >= range) Finish();
     }
 
@@ -199,8 +164,9 @@ public class BossSwordWave : MonoBehaviour, IAttackThreat
                 HitPoint = point,
                 Direction = transform.forward
             });
+            if (owner.TryGetComponent(out EnemySwordsman shooter)) shooter.WaveReflected(transform.forward); // [변경] 정예만 반응
             ThunderBolt3D.StrikeGold(point + Vector3.up * 12f, point, 0.9f, 2);
-            if (hitVfx != null) Destroy(Instantiate(hitVfx, point, transform.rotation), 2f);
+            StealFx.Cut(owner.position + Vector3.up * 1.2f, transform.forward, 3.4f, StealFx.Gold);
             Finish();
             return;
         }
@@ -225,118 +191,36 @@ public class BossSwordWave : MonoBehaviour, IAttackThreat
             hit.Direction = transform.forward;
             if (player.ReceiveDamage(hit) == HitResult.Hit)
             {
-                if (hitVfx != null) Destroy(Instantiate(hitVfx, hit.HitPoint, transform.rotation), 2f);
+                StealFx.Cut(player.transform.position + Vector3.up * 1.15f, transform.forward, 2.6f, StealFx.Foe);
                 Finish();
             }
             return;
         }
     }
 
-    // 입자 색을 진홍 ~ 짙은 검붉은 색 사이로 (원래 알파는 유지). 더하기 합성이라 검정은 안 보이므로 검정은 연기 꼬리가 맡음
-    static readonly Color Crimson = new Color(2.2f, 0.16f, 0.08f);
-    static readonly Color DeepRed = new Color(0.55f, 0.02f, 0.03f);
+    // ===== 모습 =====
+    void Look(float burn) => fx.BladeLook(Mathf.Clamp01(age / 0.08f), burn, ground ? 4.5f : 7f, ground ? 3f : 7f);
 
-    static void Recolor(GameObject visual) => Recolor(visual, Crimson, DeepRed);
-
-    // [변경] 색 두 개를 받아 다시 칠함 (되받은 검기는 금빛 · 푸른빛)
-    static void Recolor(GameObject visual, Color from, Color to)
+    // 날에서 흩날리는 불티 · 먹 연기 · 날을 타는 번개. 땅 검기는 밑동에서 흙먼지가 튐
+    void Trail(float step)
     {
-        foreach (ParticleSystem ps in visual.GetComponentsInChildren<ParticleSystem>(true))
+        Vector3 forward = transform.forward;
+        for (int i = 0; i < 2; i++)
+            fx.Ember(fx.BladeEdge(Random.Range(-0.95f, 0.95f)) - forward * Random.Range(0.1f, 0.8f), forward * Random.Range(-3f, 1f) + Random.insideUnitSphere * 2f + Vector3.up * Random.Range(0f, 1.5f), 0.065f, 0.5f);
+        if (traveled > puffAt)
         {
-            ParticleSystem.MainModule main = ps.main;
-            float a = main.startColor.color.a;
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(from.r, from.g, from.b, a), new Color(to.r, to.g, to.b, a));
-            ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
-            if (col.enabled) col.color = new ParticleSystem.MinMaxGradient(Fade(col.color.gradient));
-        }
-        foreach (TrailRenderer t in visual.GetComponentsInChildren<TrailRenderer>(true))
-        {
-            t.startColor = new Color(from.r, from.g, from.b, t.startColor.a);
-            t.endColor = new Color(0.05f, 0f, 0f, t.endColor.a);
-        }
-    }
-
-    // 원래 그라데이션의 알파는 그대로, 색만 흰색으로 (시작 색 × 흰색 = 위에서 정한 붉은 색)
-    static Gradient Fade(Gradient source)
-    {
-        var g = new Gradient();
-        if (source == null) return g;
-        g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, source.alphaKeys);
-        return g;
-    }
-
-    // 검기 뒤로 남는 검은 연기 (반투명 합성 → 검정이 보임)
-    static void DarkTrail(Transform parent, float width)
-    {
-        var go = new GameObject("DarkTrail");
-        go.transform.SetParent(parent, false);
-        var ps = go.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        ParticleSystem.MainModule main = ps.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
-        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.02f, 0f, 0.01f, 0.75f), new Color(0.18f, 0.01f, 0.02f, 0.6f));
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 120;
-        ParticleSystem.EmissionModule em = ps.emission;
-        em.rateOverTime = 0f;
-        em.rateOverDistance = 5f;
-        ParticleSystem.ShapeModule shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Box;
-        shape.scale = new Vector3(width * 0.8f, 0.4f, 0.2f);
-        ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
-        col.enabled = true;
-        var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                  new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
-        col.color = g;
-        ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
-        size.enabled = true;
-        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.4f));
-        var r = go.GetComponent<ParticleSystemRenderer>();
-        if (smokeMaterial == null) smokeMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = SoftDot() };
-        r.sharedMaterial = smokeMaterial;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        ps.Play();
-    }
-
-    static Material smokeMaterial, scarMaterial;
-
-    // 세로 날이 지나간 바닥에 남는 붉은 균열 (눕힌 TrailRenderer)
-    static void GroundScar(Transform parent)
-    {
-        var go = new GameObject("GroundScar");
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = Vector3.up * 0.03f;
-        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        var t = go.AddComponent<TrailRenderer>();
-        t.alignment = LineAlignment.TransformZ;
-        t.time = 0.7f;
-        t.minVertexDistance = 0.25f;
-        t.widthCurve = new AnimationCurve(new Keyframe(0f, 0.32f), new Keyframe(1f, 0.05f));
-        var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(new Color(2.4f, 0.2f, 0.1f), 0f), new GradientColorKey(new Color(0.08f, 0f, 0.01f), 1f) },
-                  new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) });
-        t.colorGradient = g;
-        if (scarMaterial == null) scarMaterial = new Material(Shader.Find("Sprites/Default"));
-        t.sharedMaterial = scarMaterial;
-        t.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-    }
-
-    static Texture2D SoftDot()
-    {
-        const int N = 32;
-        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        for (int y = 0; y < N; y++)
-            for (int x = 0; x < N; x++)
+            puffAt = traveled + (ground ? 0.7f : 0.55f);
+            if (ground)
             {
-                float u = (x + 0.5f) / N * 2f - 1f, v = (y + 0.5f) / N * 2f - 1f;
-                float a = Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v));
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                fx.Smoke(transform.position + Vector3.up * 0.1f, forward * 1.5f + Vector3.up * 0.9f + Random.insideUnitSphere, 0.9f, 0.7f, 0.3f, 0.2f, 0.8f);
+                for (int i = 0; i < 3; i++) fx.Ember(transform.position, -forward * Random.Range(0f, 3f) + Vector3.up * Random.Range(1.5f, 5f) + Random.insideUnitSphere, 0.075f, 0.6f);
             }
-        tex.Apply();
-        return tex;
+            else fx.Smoke(fx.BladeEdge(Random.Range(-0.7f, 0.7f)) - forward * 0.8f, forward * speed * 0.12f + Random.insideUnitSphere * 0.5f, 0.8f, 0.55f, 0.55f, 0.9f);
+        }
+        if (ground || age < boltAt) return;
+        boltAt = age + 0.12f;
+        float a = Random.Range(-0.8f, 0.3f);
+        StealFx.Bolt(fx.BladeEdge(a), fx.BladeEdge(a + 0.5f), 0.14f, 0, 0.16f, reflected ? StealFx.Gold : StealFx.Foe);
     }
 
     // 지형(플레이어 · 적이 아닌 것) 바로 위로
@@ -351,54 +235,18 @@ public class BossSwordWave : MonoBehaviour, IAttackThreat
         }
     }
 
-    // 지나간 자리에서 튀는 흙먼지 · 붉은 불티 (월드 공간, 이동 거리마다 방출)
-    static ParticleSystem GroundTrail(Transform parent, float width)
-    {
-        var go = new GameObject("GroundTrail");
-        go.transform.SetParent(parent, false);
-        var ps = go.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        ParticleSystem.MainModule main = ps.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 4f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.16f);
-        main.startColor = new ParticleSystem.MinMaxGradient(new Color(2f, 0.15f, 0.08f), new Color(0.12f, 0.02f, 0.02f, 0.85f)); // 붉은 불티 + 검은 흙
-        main.gravityModifier = 1.6f;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 160;
-        ParticleSystem.EmissionModule em = ps.emission;
-        em.rateOverTime = 0f;
-        em.rateOverDistance = 9f;
-        ParticleSystem.ShapeModule shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Box;
-        shape.scale = new Vector3(Mathf.Min(width, 0.6f), 0.05f, 0.2f); // 세로 날 밑동에서만
-        shape.rotation = new Vector3(-60f, 0f, 0f); // 위 · 뒤로 튐
-        var r = go.GetComponent<ParticleSystemRenderer>();
-        // 질감 없는 재질이라 입자가 네모로 보였음 → 둥근 점 질감 + 움직이는 방향으로 늘인 불똥
-        if (trailMaterial == null) trailMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = SoftDot() };
-        r.sharedMaterial = trailMaterial;
-        r.renderMode = ParticleSystemRenderMode.Stretch;
-        r.velocityScale = 0.04f;
-        r.lengthScale = 1.2f;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        ps.Play();
-        return ps;
-    }
-
-    // 파티클은 방출만 멈추고 남은 입자가 사라진 뒤 삭제
+    // 이미 나온 입자는 끝까지 보여 줌
     void Finish()
     {
+        if (done) return;
         done = true;
-        foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        foreach (Renderer r in GetComponentsInChildren<Renderer>())
-            if (r is TrailRenderer t) t.emitting = false; // 바닥 균열은 남은 만큼 흐려지며 사라짐
-            else if (!(r is ParticleSystemRenderer)) r.enabled = false;
-        Destroy(gameObject, 1.2f);
+        fx.transform.SetParent(null, true);
+        fx.Finish();
+        Destroy(gameObject);
     }
 
     void OnDestroy()
     {
-        if (ownMaterial != null) Destroy(ownMaterial);
+        if (!done && fx != null) Destroy(fx.gameObject);
     }
 }

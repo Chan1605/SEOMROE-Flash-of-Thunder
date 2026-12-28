@@ -197,7 +197,7 @@ public class ZoneArena : MonoBehaviour
     {
         if (waveTimer > 0f)
         {
-            if (CharmPicker.Pending) return; // [변경] 시련: 부적을 고를 때까지 다음 웨이브를 내지 않음
+            if (ArtPicker.Pending) return; // [변경] 시련: 강화를 고를 때까지 다음 웨이브를 내지 않음
             waveTimer -= Time.deltaTime;
             if (waveTimer <= 0f) SpawnWave(endless ? BuildEndlessWave(waveIndex++) : waves[waveIndex++]);
             return;
@@ -311,7 +311,7 @@ public class ZoneArena : MonoBehaviour
             look.y = 0f;
             GameObject go = Instantiate(prefabs[i], pos, Quaternion.LookRotation(look.normalized, Vector3.up));
             var enemy = go.GetComponent<EnemySwordsman>();
-            if (theme != null) enemy.MultiplyScaling(theme.strength); // 구역 강도 (중간보스 · 시련 배율은 아래에서 덮어씀)
+            if (theme != null) enemy.MultiplyScaling(theme.HealthStrength, theme.strength); // 구역 강도 (중간보스 · 시련 배율은 아래에서 덮어씀)
             AnyEnemyCreated?.Invoke(this, enemy);
             enemy.DisableRespawn();
             enemy.MarkTemporary(); // 쓰러지면 가라앉아 사라짐 (미리 둔 적은 재시작 때 되살려야 하므로 제외)

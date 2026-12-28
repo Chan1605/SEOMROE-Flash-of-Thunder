@@ -21,8 +21,6 @@ public static class BossSetup
     const string IntroClip = AnimRoot + "01_Idle/Idle_To_Idle_Combat.anim";
     const string StaggerClip = AnimRoot + "08_Hit/06_Hit_Large_Combat/Hit_Large_Combat_B.anim";
     const string GetUpClip = AnimRoot + "08_Hit/09_Get_Up/Get_Up_Combat.anim";
-    const string WaveVisualPath = "Assets/ThirdParty/MasterStylizedProjectiles/Projectiles/RedSwordBeam/Prefabs/Par_RedSwordBeam.prefab";
-    const string WaveHitPath = "Assets/ThirdParty/MasterStylizedProjectiles/Projectiles/RedSwordBeam/Prefabs/Par_RedSwordBeam_Hit.prefab";
 
     const string EnemyController = "Assets/5.Animation/Enemy/Swordsman.controller";
     const string PlayerController = "Assets/5.Animation/Player/Player.controller";
@@ -159,8 +157,6 @@ public static class BossSetup
         so.FindProperty("bodyTint").colorValue = BossTint;
         so.FindProperty("showWindupTell").boolValue = false; // 연속 베기는 예고 없음, 잡기·도약만 색으로 예고
         so.FindProperty("telegraphMaterial").objectReferenceValue = telegraph;
-        so.FindProperty("waveVisual").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(WaveVisualPath);
-        so.FindProperty("waveHitVfx").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(WaveHitPath);
         so.ApplyModifiedPropertiesWithoutUndo();
         PrefabUtility.SaveAsPrefabAsset(instance, BossPrefab);
         Object.DestroyImmediate(instance);

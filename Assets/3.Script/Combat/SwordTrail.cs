@@ -3,6 +3,7 @@ using UnityEngine;
 
 // 칼날의 손잡이 쪽·끝 쪽 두 점을 매 프레임 기록해 리본 메시로 잇는 검 궤적.
 // 월드 공간에 따로 그려서 칼이 움직여도 지나간 자리가 남는다.
+// [변경] 단색 판 → 공용 이펙트 셰이더(StealFx): 칼끝 쪽은 흰 날, 안쪽은 푸른 결이 오래된 쪽부터 타들어 가며 사라짐. 강림(R) 중엔 금빛
 public class SwordTrail : MonoBehaviour
 {
     struct Sample
@@ -14,21 +15,22 @@ public class SwordTrail : MonoBehaviour
 
     [SerializeField] BoxCollider blade;
     [SerializeField] Transform handReference;
-    [SerializeField] Material material;
-    // 칼끝 쪽 35%만 남기고 짧게 → 판처럼 보이지 않고 검광처럼 보이게. 밝기는 머티리얼 HDR 색으로 올림
-    [SerializeField] Color color = new Color(0.35f, 0.65f, 1f, 0.9f);
     [SerializeField] float lifetime = 0.1f;
     [SerializeField, Range(0f, 0.9f)] float baseRatio = 0.65f;
     [SerializeField] int subdivisions = 4;
     [SerializeField] int maxSamples = 40;
-    // [변경] 공속 2배 이후 같은 0.1초 동안 칼이 두 배로 돌아 궤적이 큰 부채꼴이 됨 → 공속만큼 수명을 줄이고 더 투명하게
-    [SerializeField, Range(0f, 1f)] float opacity = 0.55f;
+    // [변경] 공속 2배 이후 같은 0.1초 동안 칼이 두 배로 돌아 궤적이 큰 부채꼴이 됨 → 공속만큼 수명을 줄임
     [SerializeField] bool scaleWithAttackSpeed = true;
+    const float FlowPerSecond = 3f; // 무늬 자리는 시간으로 정함 → 새 점이 생겨도 이미 지나간 무늬가 밀리지 않음
     PlayerStats stats;
+    PlayerThunder thunder;
+    StealFx.Sheet sheet;
+    float swingStart;
 
     readonly List<Sample> samples = new List<Sample>();
     readonly List<Vector3> vertices = new List<Vector3>();
     readonly List<Color> colors = new List<Color>();
+    readonly List<Vector2> uvs = new List<Vector2>();
     readonly List<int> triangles = new List<int>();
 
     Mesh mesh;
@@ -43,6 +45,7 @@ public class SwordTrail : MonoBehaviour
         if (blade == null) blade = GetComponent<BoxCollider>();
         if (handReference == null && blade != null) handReference = blade.transform.parent;
         stats = GetComponentInParent<PlayerStats>(); // [변경]
+        thunder = GetComponentInParent<PlayerThunder>();
 
         mesh = new Mesh { name = "SwordTrail" };
         mesh.MarkDynamic();
@@ -50,7 +53,9 @@ public class SwordTrail : MonoBehaviour
         meshObject = new GameObject($"{name}_SwordTrail");
         meshObject.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = meshObject.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = material;
+        StealFx.Ensure();
+        mr.sharedMaterial = StealFx.trailMat;
+        sheet = new StealFx.Sheet { transform = meshObject.transform, renderer = mr, palette = StealFx.Blue, near = 0.3f };
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
     }
@@ -63,19 +68,22 @@ public class SwordTrail : MonoBehaviour
 
     public void SetEmitting(bool value)
     {
+        if (value && !emitting && samples.Count == 0) swingStart = clock;
         emitting = value;
     }
 
     // 히트스톱(timeScale)이 걸리면 궤적도 같이 멈춰서 타격 순간이 남아 보이게 게임 시간 기준
     void LateUpdate()
     {
-        if (blade == null || material == null) return;
+        if (blade == null) return;
 
         clock += Time.deltaTime;
         if (emitting) AddSample();
 
         while (samples.Count > 0 && clock - samples[0].Time > Life) samples.RemoveAt(0); // [변경]
         BuildMesh();
+        sheet.palette = thunder != null && thunder.Enchanted ? StealFx.Gold : StealFx.Blue;
+        sheet.Apply();
     }
 
     void AddSample()
@@ -116,6 +124,7 @@ public class SwordTrail : MonoBehaviour
 
         vertices.Clear();
         colors.Clear();
+        uvs.Clear();
         triangles.Clear();
 
         int steps = Mathf.Max(1, subdivisions);
@@ -135,12 +144,13 @@ public class SwordTrail : MonoBehaviour
                 float time = Mathf.Lerp(p1.Time, p2.Time, u);
 
                 float life = 1f - Mathf.Clamp01((clock - time) / Life);
-                float alpha = color.a * opacity * life * life; // [변경]
-
+                float flow = Mathf.Min((time - swingStart) * FlowPerSecond, 8f);
                 vertices.Add(basePos);
                 vertices.Add(tipPos);
-                colors.Add(new Color(color.r, color.g, color.b, alpha * 0.15f));
-                colors.Add(new Color(color.r, color.g, color.b, alpha));
+                uvs.Add(new Vector2(flow, 1f));
+                uvs.Add(new Vector2(flow, 0f)); // 칼끝 = 앞날
+                colors.Add(new Color(1f, 1f, 1f, life));
+                colors.Add(new Color(1f, 1f, 1f, life));
             }
         }
 
@@ -152,6 +162,7 @@ public class SwordTrail : MonoBehaviour
 
         mesh.SetVertices(vertices);
         mesh.SetColors(colors);
+        mesh.SetUVs(0, uvs);
         mesh.SetTriangles(triangles, 0);
         mesh.RecalculateBounds();
     }

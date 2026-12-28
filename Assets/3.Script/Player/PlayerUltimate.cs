@@ -297,7 +297,7 @@ public partial class PlayerUltimate : MonoBehaviour
 
     // 하늘에서 지점으로 낙뢰
     // 굵은 한 줄 대신 가는 줄기 여러 개가 서로 다른 하늘 위치에서 한 점으로 모임 → 보는 각도가 달라도 입체로 보임
-    //        떨어진 자리엔 바닥을 퍼지는 고리 + 불빛(UltimateImpact) + 바닥을 기는 잔 번개
+    //        떨어진 자리엔 땅을 퍼지는 충격파(StealFx.Shock) + 바닥을 기는 잔 번개
     void SkyStrike(Vector3 ground, float height = 18f, int strands = 2, float impact = 2.2f)
     {
         for (int i = 0; i < strands; i++) // 입체 낙뢰(ThunderBolt3D), 첫 줄기만 굵게
@@ -311,7 +311,7 @@ public partial class PlayerUltimate : MonoBehaviour
                 Vector2 a = Random.insideUnitCircle.normalized * Random.Range(0.8f, impact);
                 arcBolt.Trigger(ground + Vector3.up * 0.1f, ground + new Vector3(a.x, Random.Range(0f, 0.5f), a.y));
             }
-        if (impact > 0f) UltimateImpact.Spawn(ground, impact);
+        if (impact > 0f) StealFx.Shock(ground, impact, 0.8f, StealFx.Blue, true);
     }
 
     void Duck(float volume) => duckTarget = Mathf.Clamp01(volume);

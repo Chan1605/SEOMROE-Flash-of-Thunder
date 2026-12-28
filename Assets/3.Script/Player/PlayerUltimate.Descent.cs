@@ -21,8 +21,7 @@ public partial class PlayerUltimate
     [SerializeField] float descentPosture = 160f;
     [SerializeField] float descentBossScale = 0.7f; // [변경] 보스에겐 천뢰일섬보다 약하게 (320×0.7 = 224)
 
-    readonly List<LineRenderer> scars = new List<LineRenderer>();
-    static Material scarMaterial;
+    readonly List<StealFx.Slash> scars = new List<StealFx.Slash>();
 
     IEnumerator Descent()
     {
@@ -135,7 +134,7 @@ public partial class PlayerUltimate
         fx.Desaturate(0f);
         CombatTime.ClearHold();
         if (followCamera != null) followCamera.BeginCinematic(center + Vector3.up, Yaw + 25f, 34f, Mathf.Clamp(spread * 1.7f + 11f, 13f, 30f));
-        StartCoroutine(BurstScars());
+        BurstScars();
         foreach (EnemySwordsman e in targets)
         {
             if (e == null || !e.CanBeTargeted) continue;
@@ -176,45 +175,23 @@ public partial class PlayerUltimate
         return ordered;
     }
 
-    // 벤 방향으로 비스듬히 남는 가는 빛줄 (양 끝이 뾰족)
+    // 벤 방향으로 비스듬히 남는 칼자국 → 납도하는 순간 한꺼번에 터짐 (StealFx.Mark)
     void AddScar(Vector3 center, Vector3 dir)
     {
-        if (scarMaterial == null) scarMaterial = new Material(Shader.Find("Sprites/Default"));
-        var line = new GameObject("UltimateScar").AddComponent<LineRenderer>();
-        line.sharedMaterial = scarMaterial;
-        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        line.receiveShadows = false;
-        line.positionCount = 3;
         Vector3 tilt = (dir + Vector3.up * Random.Range(-0.45f, 0.45f)).normalized;
-        line.SetPosition(0, center - tilt * 1.7f);
-        line.SetPosition(1, center);
-        line.SetPosition(2, center + tilt * 1.7f);
-        line.widthCurve = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.5f, 1f), new Keyframe(1f, 0f));
-        line.widthMultiplier = 0.05f;
-        line.startColor = line.endColor = new Color(0.85f, 0.92f, 1f, 1f);
-        scars.Add(line);
+        scars.Add(StealFx.Mark(center, tilt, 3.8f, 30f, StealFx.Blue));
     }
 
-    IEnumerator BurstScars()
+    void BurstScars()
     {
-        for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime)
-        {
-            float k = t / 0.3f;
-            foreach (LineRenderer line in scars)
-            {
-                if (line == null) continue;
-                line.widthMultiplier = Mathf.Lerp(0.05f, 0.5f, k);
-                line.startColor = line.endColor = new Color(0.85f, 0.92f, 1f, 1f - k);
-            }
-            yield return null;
-        }
-        ClearScars();
+        foreach (StealFx.Slash s in scars) s.Pop();
+        scars.Clear();
     }
 
-    void ClearScars()
+    void ClearScars() // 도중에 끊겼을 때
     {
-        foreach (LineRenderer line in scars)
-            if (line != null) Destroy(line.gameObject);
+        foreach (StealFx.Slash s in scars)
+            if (s.fx != null) s.fx.Finish();
         scars.Clear();
     }
 }

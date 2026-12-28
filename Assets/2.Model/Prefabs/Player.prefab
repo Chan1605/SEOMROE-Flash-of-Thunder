@@ -1580,10 +1580,10 @@ MonoBehaviour:
   critDamage: 1.5
   level: 1
   maxLevel: 30
-  powerPerLevel: 0.1
-  speedPerLevel: 0.04
-  critChancePerLevel: 0.03
-  critDamagePerLevel: 0.1
+  powerPerLevel: 0.08
+  speedPerLevel: 0.03
+  critChancePerLevel: 0.02
+  critDamagePerLevel: 0.05
   levelUpOnZoneClear: 1
   useXp: 1
   xpBase: 30

@@ -664,7 +664,7 @@ public class GameHUD : MonoBehaviour
         if (enemyText != null)
         {
             if (changed) enemyText.text = zone.Endless
-                ? $"남은 적 {alive}   ·   부적까지 {CharmPicker.TrialWavesLeft(wave)}웨이브   ·   최고 {ZoneArena.TrialBest}" // [변경]
+                ? $"남은 적 {alive}   ·   강화까지 {ArtPicker.TrialWavesLeft(wave)}웨이브   ·   최고 {ZoneArena.TrialBest}" // [변경]
                 : $"남은 적 {alive}";
             if (alive < lastAlive) UITween.Punch(enemyText.transform, 0.18f, 0.2f);
         }
@@ -753,7 +753,7 @@ public class GameHUD : MonoBehaviour
             ZoneArena zone = ZoneArena.Fighting;
             sub.text = zone != null && zone.Endless
                 ? $"시련 {Mathf.Max(0, zone.CurrentWave - 1)}웨이브 돌파 · 최고 {ZoneArena.TrialBest}"
-                : deathSubDefault;
+                : deathSubDefault + (zone != null ? "  ·  이미 얻은 경험치는 다시 오르지 않습니다" : ""); // [변경]
         }
         if (dead && title != null)
         {

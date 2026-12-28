@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 // 왼쪽에 지금 끼운 부적 목록. CharmEffects가 플레이어에 붙일 때 같이 붙음
 // 부적이 발동하면 그 줄이 커졌다 돌아오며 금빛으로 번쩍 → 어떤 부적이 터졌는지 보임
-// 연습장: F8 = 부적 고르기, Shift+F8 = 전부 빼기
+// 연습장: F8 = 기술 강화 고르기, Shift+F8 = 부적 · 강화 전부 빼기
 public class CharmHud : MonoBehaviour
 {
     const float X = 40f, TopY = 430f, RowH = 54f, IconSize = 44f, PulseTime = 0.45f;
@@ -60,8 +60,8 @@ public class CharmHud : MonoBehaviour
     {
         if (training && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame && !GamePause.IsPaused)
         {
-            if (Keyboard.current.leftShiftKey.isPressed) Charms.Clear();
-            else CharmPicker.Offer();
+            if (Keyboard.current.leftShiftKey.isPressed) { Charms.Clear(); ArtUpgrades.Load(null); }
+            else ArtPicker.Offer();
         }
 
         float dt = Time.unscaledDeltaTime; // 히트스톱 · 슬로 중에도 같은 속도

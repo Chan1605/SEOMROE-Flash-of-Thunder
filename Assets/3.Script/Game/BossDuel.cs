@@ -63,6 +63,8 @@ public class BossDuel : MonoBehaviour
     void Begin()
     {
         if (health == null || health.IsDead) return;
+        StealArena arena = GetComponent<StealArena>(); // [변경] 기술 강탈 도전 중이면 그쪽을 먼저 끝냄
+        if (arena != null) arena.Cancel();
         CancelInvoke();
         Clear();
 
@@ -88,6 +90,15 @@ public class BossDuel : MonoBehaviour
         if (thunder != null) thunder.Add(thunder.MaxGauge - thunder.Gauge);
         if (ultimate != null) ultimate.SetGauge(0);
         Show("흑뢰 1:1  ·  F5 다시  ·  F6 2페이즈 직전", 4f);
+    }
+
+    // [변경] 다른 도전(기술 강탈)이 시작될 때
+    public void Cancel()
+    {
+        if (boss == null) return;
+        CancelInvoke();
+        Clear();
+        bannerUntil = 0f;
     }
 
     void OnBossDied(EnemySwordsman e)
@@ -132,7 +143,7 @@ public class BossDuel : MonoBehaviour
     }
 
     // 소환 자리의 바닥 높이 (지형 · 바닥 콜라이더). 못 찾으면 플레이어 높이
-    static Vector3 GroundAt(Vector3 pos, float fallbackY)
+    public static Vector3 GroundAt(Vector3 pos, float fallbackY)
     {
         float best = float.MaxValue;
         float y = fallbackY;

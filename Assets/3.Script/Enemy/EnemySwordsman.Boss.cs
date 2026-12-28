@@ -24,8 +24,6 @@ public partial class EnemySwordsman
     [SerializeField] Color phase2Tint = new Color(0.32f, 0.05f, 0.06f);
     [SerializeField] Color postureBreakColor = new Color(1.4f, 1.1f, 0.3f);
     [SerializeField] Material telegraphMaterial; // 도약 범위 표시 (비우면 실행 중에 만듦)
-    [SerializeField] GameObject waveVisual;      // 검기 모양 (비우면 단순 판)
-    [SerializeField] GameObject waveHitVfx;
 
     public static EnemySwordsman ActiveBoss { get; private set; }
     public static event System.Action<EnemySwordsman> BossPhaseChanged;
@@ -66,10 +64,23 @@ public partial class EnemySwordsman
     string bossNameOverride;
 
     // 보스가 아닌 적(던전 중간보스)을 보스 체력 막대에 띄움. 행동은 그대로
-    public void ShowAsBoss(string displayName)
+    // [변경] executionRatio > 0이면 처형에 즉사하지 않고 최대 체력의 이 비율만큼 깎인 뒤 일어남 (보스와 같은 방식)
+    public void ShowAsBoss(string displayName, float executionRatio = 0f)
     {
         bossNameOverride = displayName;
+        executionDamage = executionRatio;
         ActiveBoss = this;
+    }
+    float executionDamage;
+    bool SurvivesExecution => IsBoss || executionDamage > 0f;
+
+    DamageInfo SoftenExecution(DamageInfo info)
+    {
+        if (IsBoss || executionDamage <= 0f || info.Weight != AttackWeight.Execution) return info;
+        info.InstantKill = false;
+        info.Damage = data.MaxHealth * healthScale * executionDamage;
+        info.Weight = AttackWeight.Heavy; // 처형 피해도 숫자로 보여 줌
+        return info;
     }
     public float Health01 => data != null ? Mathf.Clamp01(health / Mathf.Max(1f, data.MaxHealth * healthScale)) : 0f;
     public float Posture01 => IsBoss && MaxPosture > 0f ? Mathf.Clamp01(posture / MaxPosture) : 0f; // 레벨 보정 반영
@@ -563,8 +574,8 @@ public partial class EnemySwordsman
     // ===== 검기 =====
     bool IsWaveAttack(AttackData attack)
     {
-        if (!IsBoss || attack == null) return false;
-        AttackData a = data.WaveAttack;
+        if (attack == null || (!IsBoss && waverSource == null)) return false; // [변경] 정예의 검기도
+        AttackData a = WaveData.WaveAttack;
         for (int i = 0; a != null && i < 6; i++, a = a.GetNext(AttackInput.Light))
             if (a == attack) return true;
         return false;
@@ -583,13 +594,14 @@ public partial class EnemySwordsman
         {
             float angle = count == 1 ? 0f : (i - 1) * data.Phase2WaveSpread;
             Vector3 d = Quaternion.Euler(0f, angle, 0f) * dir;
-            BossSwordWave.Fire(gameObject, origin, d, data.WaveSpeed, data.WaveRange, data.WaveWidth, new DamageInfo
+            EnemyData w = WaveData; // [변경] 보스는 자기 데이터 그대로
+            BossSwordWave.Fire(gameObject, origin, d, w.WaveSpeed, w.WaveRange, w.WaveWidth, new DamageInfo
             {
                 Attacker = gameObject,
-                Damage = data.WaveDamage * DamageMul,
+                Damage = w.WaveDamage * DamageMul,
                 Weight = AttackWeight.Heavy
-            }, waveVisual, waveHitVfx, telegraphMaterial)
-                .Parry(data.WaveParryable, data.WaveReflect, data.WaveReflectDamage, data.WaveReflectPosture); // 검기 패링 · 되받아치기
+            })
+                .Parry(w.WaveParryable, w.WaveReflect, w.WaveReflectDamage, w.WaveReflectPosture); // 검기 패링 · 되받아치기
         }
     }
 
@@ -731,7 +743,7 @@ public partial class EnemySwordsman
     // ===== 처형 뒤 기상 =====
     bool BossExecutedFinished()
     {
-        if (!IsBoss || (health <= 0f && !reviving) || stateTime < 0.5f) return false; // 처형으로 1페이즈를 끝냈으면 짝 모션 뒤 부활
+        if (!SurvivesExecution || (health <= 0f && !reviving) || stateTime < 0.5f) return false; // 처형으로 1페이즈를 끝냈으면 짝 모션 뒤 부활
         if (stateTime > 10f) return true;
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
         foreach (int hash in ExecutedHashes)
@@ -754,6 +766,11 @@ public partial class EnemySwordsman
         }
         if (animator.HasState(0, BossGetUpHash)) animator.CrossFadeInFixedTime(BossGetUpHash, 0.15f, 0, 0f);
         stunDuration = 1.6f;
+        if (!IsBoss) // [변경] 수문장: 일어나는 동작이 맞아도 끊기지 않게
+        {
+            stunHeavy = false;
+            animLockUntil = localTime + stunDuration;
+        }
         attackReadyTime = localTime + 2f;
         SetState(State.Stun);
         Log("기상");

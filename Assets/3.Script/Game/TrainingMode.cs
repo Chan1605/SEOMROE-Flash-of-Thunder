@@ -11,6 +11,7 @@ public class TrainingMode : MonoBehaviour
     [SerializeField] float healDelay = 1.5f; // 마지막 피격 뒤 이 시간이 지나면 체력 가득
     [SerializeField] float reviveDelay = 2f;
     [SerializeField] GameObject bossPrefab; // [변경] 보스 1:1용 (Swordsman_Boss)
+    [SerializeField] GameObject swordsmanPrefab, chargerPrefab, guardianPrefab, elitePrefab; // [변경] 기술 강탈 도전용
 
     public bool DuelRules { get; set; }
 
@@ -34,12 +35,15 @@ public class TrainingMode : MonoBehaviour
         }
         BuildHint();
         if (bossPrefab != null) gameObject.AddComponent<BossDuel>().Init(this, bossPrefab, font); // [변경]
+        if (HasArena) gameObject.AddComponent<StealArena>().Init(this, swordsmanPrefab, chargerPrefab, guardianPrefab, elitePrefab, font); // [변경] 기술 강탈 도전 (F7)
     }
 
     void OnDestroy()
     {
         if (health != null) health.Died -= OnDied;
     }
+
+    bool HasArena => swordsmanPrefab != null && chargerPrefab != null && guardianPrefab != null && elitePrefab != null;
 
     void OnDied() => Invoke(nameof(Revive), reviveDelay);
 
@@ -73,7 +77,7 @@ public class TrainingMode : MonoBehaviour
     void BuildHint()
     {
         Canvas canvas = UIKit.CreateCanvas(transform, "TrainingHint", 20);
-        string duel = bossPrefab != null ? "  ·  F5 보스 1:1" : ""; // [변경]
+        string duel = bossPrefab != null ? "  ·  F5 보스 1:1" + (HasArena ? "  ·  F7 기술 강탈" : "") : ""; // [변경]
         Text t = UIKit.Text(canvas.transform, "연습장  ·  스킬 전부 해금  ·  뇌기 · 궁극기 무한" + duel + "  ·  ESC → QUIT GAME → Main Menu",
             font, 20, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleLeft);
         UIKit.Place(t.rectTransform, 40f, 40f, 1200f, 30f);

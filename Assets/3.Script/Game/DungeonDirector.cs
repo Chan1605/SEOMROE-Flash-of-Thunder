@@ -20,7 +20,8 @@ public class DungeonDirector : MonoBehaviour
     [SerializeField] GameObject exitMarker;       // 남쪽 출구(SceneExit). 수문장을 이기면 켬
     [SerializeField] GameObject miniBossPrefab;   // 허브 웨이브의 정예 = 수문장
     [SerializeField] string miniBossName = "뇌운의 수문장";
-    [SerializeField] Vector3 miniBossScale = new Vector3(5f, 1.25f, 6f); // 체력 · 공격력 · 경험치 배율
+    [SerializeField] Vector3 miniBossScale = new Vector3(8f, 1.9f, 6f); // 체력 · 공격력 · 경험치 배율 // [변경] 공격력이 같은 던전의 정예보다 낮던 것 수정
+    [SerializeField, Range(0f, 1f)] float miniBossExecution = 0.3f; // [변경] 처형 한 번에 깎이는 최대 체력 비율 (0이면 즉사)
     [SerializeField] int pointsPerBranch = 1;
     [SerializeField] Font font;
     [SerializeField] HUDNavigationElementSettings markerSettings; // 본편 구역 목표와 같은 설정 (Nav_Objective)
@@ -103,7 +104,7 @@ public class DungeonDirector : MonoBehaviour
         if (arena != hub || enemy == null || miniBossPrefab == null) return;
         if (!enemy.name.StartsWith(miniBossPrefab.name)) return;
         enemy.ApplyScaling(miniBossScale.x, miniBossScale.y, miniBossScale.z);
-        enemy.ShowAsBoss(miniBossName);
+        enemy.ShowAsBoss(miniBossName, miniBossExecution);
     }
 
     void OnHubCleared()
@@ -306,6 +307,7 @@ public class DungeonDirector : MonoBehaviour
         if (prompt != null)
             prompt.text = nearGate == null || warping ? "" : nearGate.toBranch ? $"E   뇌문 — {nearGate.branch.DisplayName}" : "E   뇌문 — 협곡 중앙으로";
 
+        if (nearGate != null) PlayerSteal.HoldKey(); // [변경] 뇌문 앞에서는 E가 이동
         Keyboard kb = Keyboard.current;
         if (nearGate != null && !warping && !GamePause.IsPaused && kb != null && kb.eKey.wasPressedThisFrame)
             StartCoroutine(Warp(nearGate));

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // 성장 스탯: 공격력 배율 · 공격 속도 · 치명타 확률 · 치명타 피해. 레벨이 오르면 레벨당 증가량만큼 커짐
@@ -20,10 +21,11 @@ public class PlayerStats : MonoBehaviour
     [Header("Growth (레벨당)")]
     [SerializeField] int level = 1;
     [SerializeField] int maxLevel = 10;
-    [SerializeField] float powerPerLevel = 0.1f;
-    [SerializeField] float speedPerLevel = 0.04f;
-    [SerializeField] float critChancePerLevel = 0.03f;
-    [SerializeField] float critDamagePerLevel = 0.1f;
+    // [변경] 네 스탯이 서로 곱해져 보스 앞(Lv12)에서 화력이 4.2배가 되던 것을 2.8배로 → 후반 적이 기술도 못 쓰고 쓰러지지 않게
+    [SerializeField] float powerPerLevel = 0.08f;
+    [SerializeField] float speedPerLevel = 0.03f;
+    [SerializeField] float critChancePerLevel = 0.02f;
+    [SerializeField] float critDamagePerLevel = 0.05f;
     [SerializeField] bool levelUpOnZoneClear = true; // 경험치를 끄면(useXp=false) 예전처럼 구역 돌파 = 1레벨
 
     // 목표 곡선: 구역 1 끝 Lv3 · 구역 2 끝 Lv5 (검병 10 · 정예 25 · 웨이브 15 기준)
@@ -41,6 +43,11 @@ public class PlayerStats : MonoBehaviour
     float bonusPower, bonusSpeed, bonusCritChance, bonusCritDamage;
     int xp;
     bool hasSpeedParam;
+
+    // [변경] 재도전: 같은 구역에서 이미 받은 경험치는 다시 주지 않음 → 일부러 쓰러지며 레벨을 올릴 수 없게 (레벨 · 스킬은 뺏지 않음)
+    readonly Dictionary<ZoneArena, int> zoneGranted = new Dictionary<ZoneArena, int>(); // 구역마다 지금까지 준 최대치
+    ZoneArena xpZone; // 지금 싸우는 구역 (시련은 버틴 만큼 버는 곳이라 제외 → null)
+    int zoneEarned;   // 이번 도전에서 번 양
 
     public int Level => level;
     public int MaxLevel => maxLevel;
@@ -85,6 +92,7 @@ public class PlayerStats : MonoBehaviour
         if (weapon != null) weapon.ModifyDamage = Modify;
         ZoneArena.AnyCleared += OnZoneCleared;
         ZoneArena.AnyWaveCleared += OnWaveCleared; 
+        ZoneArena.AnyFightStarted += OnFightStarted;
         EnemySwordsman.AnyKilled += OnEnemyKilled;
         ApplySpeed();
     }
@@ -94,6 +102,7 @@ public class PlayerStats : MonoBehaviour
         if (weapon != null && weapon.ModifyDamage == (Func<DamageInfo, DamageInfo>)Modify) weapon.ModifyDamage = null;
         ZoneArena.AnyCleared -= OnZoneCleared;
         ZoneArena.AnyWaveCleared -= OnWaveCleared; 
+        ZoneArena.AnyFightStarted -= OnFightStarted;
         EnemySwordsman.AnyKilled -= OnEnemyKilled;
     }
 
@@ -153,8 +162,30 @@ public class PlayerStats : MonoBehaviour
     }
 
     // ===== 경험치 =====
-    void OnEnemyKilled(EnemySwordsman enemy) => AddXp(enemy.XpReward);
-    void OnWaveCleared(ZoneArena zone, Vector3 pos, bool final) => AddXp(waveClearXp);
+    void OnEnemyKilled(EnemySwordsman enemy) => AddZoneXp(enemy.XpReward);
+    void OnWaveCleared(ZoneArena zone, Vector3 pos, bool final) => AddZoneXp(waveClearXp);
+
+    void OnFightStarted(ZoneArena zone)
+    {
+        xpZone = zone.Endless ? null : zone;
+        zoneEarned = 0;
+    }
+
+    // 핵심: 이번 도전에서 번 양이 지난 도전들의 최대치를 넘은 만큼만 줌
+    void AddZoneXp(int amount)
+    {
+        if (amount <= 0) return;
+        if (xpZone == null || ZoneArena.Fighting != xpZone)
+        {
+            AddXp(amount);
+            return;
+        }
+        zoneGranted.TryGetValue(xpZone, out int granted);
+        zoneEarned += amount;
+        if (zoneEarned <= granted) return;
+        zoneGranted[xpZone] = zoneEarned;
+        AddXp(Mathf.Min(amount, zoneEarned - granted));
+    }
 
     // 핵심: 한 번에 여러 레벨이 오를 수 있게 남은 경험치로 반복. 최대 레벨이면 경험치는 0으로 고정
     [ContextMenu("Add 50 XP")]

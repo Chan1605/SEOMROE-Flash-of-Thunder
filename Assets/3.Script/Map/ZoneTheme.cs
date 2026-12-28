@@ -22,6 +22,8 @@ public class ZoneTheme : ScriptableObject
     // 난이도: 이 구역 웨이브 적의 체력 · 공격력 배율, 동시에 공격하는 적 수
     [Header("Difficulty")]
     public float strength = 1f;
+    public float healthStrength = 0f; // [변경] 체력만 따로 (0이면 strength와 같음): 후반에 '아프기'보다 '버티기'를 더 올리려고 나눔
+    public float HealthStrength => healthStrength > 0f ? healthStrength : strength;
     public int maxAttackers = 2;
 
     [Header("Terrain")]

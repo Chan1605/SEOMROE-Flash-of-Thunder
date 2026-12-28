@@ -26931,7 +26931,7 @@ MonoBehaviour:
   exitMarker: {fileID: 1042878127}
   miniBossPrefab: {fileID: 5122495276846444936, guid: 61e615150e1d31f44b3f12f0d07b78c3, type: 3}
   miniBossName: "\uB1CC\uC6B4\uC758 \uC218\uBB38\uC7A5"
-  miniBossScale: {x: 5, y: 1.25, z: 6}
+  miniBossScale: {x: 8, y: 1.9, z: 6}
   pointsPerBranch: 1
   font: {fileID: 12800000, guid: 3117e2d6251c9154fb4945680a341259, type: 3}
   markerSettings: {fileID: 11400000, guid: f74bdcca98613cf4ba3c86443060f973, type: 2}

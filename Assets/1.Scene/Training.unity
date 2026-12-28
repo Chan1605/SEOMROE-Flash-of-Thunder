@@ -25217,6 +25217,10 @@ MonoBehaviour:
   healDelay: 1.5
   reviveDelay: 2
   bossPrefab: {fileID: 1051616137314594360, guid: 21cfbd02f8e96c047952156f1cdd5b4e, type: 3}
+  swordsmanPrefab: {fileID: 6766439865391952310, guid: ad4a924e586b55e45886c9dbfc93448e, type: 3}
+  chargerPrefab: {fileID: 2789982350115838758, guid: a29b685fa5a31054fbadfea27b113d29, type: 3}
+  guardianPrefab: {fileID: 5104600321972539513, guid: 6fde7c43c28325c47a038f0ba7af65d8, type: 3}
+  elitePrefab: {fileID: 5122495276846444936, guid: 61e615150e1d31f44b3f12f0d07b78c3, type: 3}
 --- !u!4 &969118477
 Transform:
   m_ObjectHideFlags: 0

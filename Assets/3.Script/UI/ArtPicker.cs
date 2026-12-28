@@ -4,11 +4,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// 부적 고르기 화면: 구역을 깨면 3개 중 1개 (수련장 · 연습장 · 보스 처치 제외). 연습장은 F8
-// [변경] 구역 평가(ZoneGrade)를 위에 보여 주고, 잘 싸웠으면 카드가 늘거나 '특상'(한 단계 위)이 섞임
+// 기술 강화 고르기 화면: 구역을 깨면 3개 중 1개 (수련장 · 연습장 · 보스 처치 제외). 연습장은 F8
+// [변경] 부적 → 빼앗은 기술의 강화(ArtUpgrades). 든 기술의 강화가 먼저 나오고, 든 기술이 없으면 고른 기술을 바로 쥠
+// [변경] 구역 평가(ZoneGrade)를 위에 보여 주고, 잘 싸웠으면 카드가 늘거나 '특상'(처음부터 Ⅱ)이 섞임
 // [변경] 시련은 TrialEvery웨이브마다. 고르기 싫으면 0 = 체력 회복
 // 게임을 멈추고 HUD를 숨김, 1 · 2 · 3 (· 4) 키 또는 클릭
-public class CharmPicker : MonoBehaviour
+public class ArtPicker : MonoBehaviour
 {
     const float CardW = 420f, CardH = 500f, CardGap = 40f, CardY = 600f;
     const int TrialEvery = 3;
@@ -20,10 +21,11 @@ public class CharmPicker : MonoBehaviour
 
     public static bool IsOpen => current != null && current.shown;
     public static bool Pending => current != null; // [변경] 열리기를 기다리는 중 포함 → 시련이 다음 웨이브를 미룸
-    static CharmPicker current;
+    static ArtPicker current;
     static float bossKilledAt = -99f;
 
-    List<Charms.Choice> choices = new List<Charms.Choice>();
+    List<ArtUpgrades.Choice> choices = new List<ArtUpgrades.Choice>();
+    StolenArt held;
     ZoneGrade.Result? grade;
     PlayerHealth health;
     Canvas canvas;
@@ -63,13 +65,13 @@ public class CharmPicker : MonoBehaviour
         if (arena.Endless && arena.CurrentWave > 0 && arena.CurrentWave % TrialEvery == 0) Offer(1.2f);
     }
 
-    // 지금 웨이브(1부터)를 포함해 부적까지 남은 웨이브 수 (HUD)
+    // 지금 웨이브(1부터)를 포함해 강화까지 남은 웨이브 수 (HUD)
     public static int TrialWavesLeft(int wave) => TrialEvery - (Mathf.Max(1, wave) - 1) % TrialEvery;
 
     public static void Offer(float delay = 0f)
     {
         if (current != null) return;
-        current = new GameObject("CharmPicker").AddComponent<CharmPicker>();
+        current = new GameObject("ArtPicker").AddComponent<ArtPicker>();
         current.StartCoroutine(current.OpenWhenReady(delay));
     }
 
@@ -85,7 +87,14 @@ public class CharmPicker : MonoBehaviour
             yield break;
         }
         grade = FindAnyObjectByType<TrainingMode>() == null ? ZoneGrade.Take() : null;
-        choices = Charms.Roll(grade?.Cards ?? 3, grade?.Special ?? false);
+        held = PlayerSteal.Held;
+        choices = ArtUpgrades.Roll(grade?.Cards ?? 3, grade?.Special ?? false, held);
+        if (choices.Count == 0) // 모두 끝까지 자랐으면 고를 것이 없음 → 회복만
+        {
+            if (health != null) health.Heal(health.MaxHealth * SkipHeal);
+            Destroy(gameObject);
+            yield break;
+        }
         Build();
         shown = true;
         GamePause.Set(true);
@@ -125,7 +134,7 @@ public class CharmPicker : MonoBehaviour
         }
     }
 
-    static Color BorderColor(Charms.Choice c) => new Color(UIKit.Gold.r, UIKit.Gold.g, UIKit.Gold.b, c.special ? 0.8f : 0.35f);
+    static Color BorderColor(ArtUpgrades.Choice c) => new Color(UIKit.Gold.r, UIKit.Gold.g, UIKit.Gold.b, c.special ? 0.8f : 0.35f);
 
     static bool SettingsMenuOpen()
     {
@@ -139,11 +148,12 @@ public class CharmPicker : MonoBehaviour
     {
         if (!CanAct || index < 0 || index >= choices.Count) return;
         picked = true;
-        Charms.Equip(choices[index].def.id, choices[index].level);
+        ArtUpgrades.Set(choices[index].def.id, choices[index].level);
+        PlayerSteal.Grown(choices[index].def.art);
         StartCoroutine(Close());
     }
 
-    // [변경] 부적 대신 체력 회복 (지금 조합을 지키고 싶을 때)
+    // [변경] 강화 대신 체력 회복
     void Skip()
     {
         if (!CanAct) return;
@@ -170,7 +180,7 @@ public class CharmPicker : MonoBehaviour
         Font body = settings != null ? settings.BodyFont : null;
         Font display = UIKit.DisplayFont(body);
 
-        canvas = UIKit.CreateCanvas(transform, "CharmPickerCanvas", 120);
+        canvas = UIKit.CreateCanvas(transform, "ArtPickerCanvas", 120); // 다른 화면 위
         Transform root = canvas.transform;
 
         Image dim = UIKit.Image(root, null, new Color(0f, 0f, 0f, 0.84f));
@@ -178,10 +188,10 @@ public class CharmPicker : MonoBehaviour
 
         if (grade.HasValue) BuildGrade(root, grade.Value, body, display);
 
-        Text title = UIKit.Text(root, "TALISMAN", display, 54, UIKit.Gold, TextAnchor.MiddleCenter);
+        Text title = UIKit.Text(root, "STOLEN ARTS", display, 54, UIKit.Gold, TextAnchor.MiddleCenter);
         UIKit.Place(title.rectTransform, 0f, 200f, 1920f, 70f);
         UIKit.Ornament(root, 860f, 248f, 200f, UIKit.Gold);
-        Text sub = UIKit.Text(root, "부적 하나를 골라 몸에 새긴다  ·  같은 부적은 단계가 오른다", body, 24, Muted, TextAnchor.MiddleCenter);
+        Text sub = UIKit.Text(root, "빼앗은 기술 하나를 키운다  ·  쓰러져 기술을 잃어도 강화는 남는다", body, 24, Muted, TextAnchor.MiddleCenter);
         UIKit.Place(sub.rectTransform, 0f, 285f, 1920f, 40f);
 
         int n = choices.Count;
@@ -207,19 +217,19 @@ public class CharmPicker : MonoBehaviour
         Text stats = UIKit.Text(root, line, body, 24, Color.white, TextAnchor.MiddleLeft);
         UIKit.Place(stats.rectTransform, 800f, 78f, 700f, 34f);
 
-        string reward = g.rank == "S" ? "완벽한 싸움 — 선택지 4장 · 특상 부적 1장"
-            : g.rank == "A" ? "훌륭한 싸움 — 특상 부적 1장"
-            : "덜 맞고 더 받아치면 특상 부적이 나온다";
+        string reward = g.rank == "S" ? "완벽한 싸움 — 선택지 4장 · 특상 강화 1장"
+            : g.rank == "A" ? "훌륭한 싸움 — 특상 강화 1장"
+            : "덜 맞고 더 받아치면 특상 강화가 나온다";
         Text note = UIKit.Text(root, reward, body, 20, color, TextAnchor.MiddleLeft);
         UIKit.Place(note.rectTransform, 800f, 114f, 700f, 30f);
     }
 
     void BuildCard(Transform root, int index, float x, Font body)
     {
-        Charms.Choice choice = choices[index];
-        Charms.Def def = choice.def;
-        CharmId existing = Charms.InSlot(def.slot);
-        int before = Charms.SlotLevel(def.slot);
+        ArtUpgrades.Choice choice = choices[index];
+        ArtUpgrades.Def def = choice.def;
+        int before = ArtUpgrades.Level(def.id);
+        bool mine = def.art == held;
 
         Image bg = UIKit.Image(root, UIKit.RoundRect(64, 64, 14f, 0f), Panel);
         UIKit.Place(bg.rectTransform, x, CardY, CardW, CardH);
@@ -238,53 +248,33 @@ public class CharmPicker : MonoBehaviour
         Text key = UIKit.Text(card, (index + 1).ToString(), body, 22, Muted, TextAnchor.MiddleLeft);
         UIKit.Place(key.rectTransform, 22f, 30f, 40f, 30f);
 
-        Text slot = UIKit.Text(card, Charms.SlotName(def.slot), body, 20, UIKit.Gold, TextAnchor.MiddleCenter);
+        Text slot = UIKit.Text(card, PlayerSteal.Name(def.art), body, 20, mine ? UIKit.Gold : Muted, TextAnchor.MiddleCenter);
         UIKit.Place(slot.rectTransform, 0f, 48f, CardW, 30f);
 
         if (choice.special)
         {
-            Text mark = UIKit.Text(card, "특상 +1", body, 20, UIKit.Gold, TextAnchor.MiddleRight);
+            Text mark = UIKit.Text(card, "특상", body, 20, UIKit.Gold, TextAnchor.MiddleRight);
             UIKit.Place(mark.rectTransform, CardW - 142f, 30f, 120f, 30f);
         }
 
-        Sprite iconSprite = UiIcons.Get(def.icon);
-        if (iconSprite != null)
-        {
-            Image icon = UIKit.Image(card, iconSprite, Color.white);
-            icon.raycastTarget = false;
-            UIKit.Place(icon.rectTransform, (CardW - 130f) * 0.5f, 145f, 130f, 130f);
-        }
+        Image icon = UIKit.Image(card, StealIcons.Get(def.id), Color.white);
+        icon.raycastTarget = false;
+        UIKit.Place(icon.rectTransform, (CardW - 130f) * 0.5f, 145f, 130f, 130f);
 
         Text name = UIKit.Text(card, $"{def.name} {Charms.Roman(choice.level)}", body, 36, Color.white, TextAnchor.MiddleCenter);
         UIKit.Place(name.rectTransform, 0f, 255f, CardW, 50f);
 
-        Text desc = UIKit.Text(card, def.desc(choice.level), body, 21, Muted, TextAnchor.UpperCenter);
+        Text desc = UIKit.Text(card, def.desc[choice.level - 1], body, 21, Muted, TextAnchor.UpperCenter);
         desc.horizontalOverflow = HorizontalWrapMode.Wrap;
         desc.lineSpacing = 1.15f;
         UIKit.Place(desc.rectTransform, 20f, 345f, CardW - 40f, 110f);
 
-        // 아래: 새로 생기는 조합(없으면 사라지는 조합) + 강화 · 교체 · 빈 칸
-        Charms.Duo gained = System.Array.Find(Charms.Duos, d => existing != def.id && (d.a == def.id && Charms.Has(d.b) || d.b == def.id && Charms.Has(d.a)));
-        Charms.Duo lost = existing != def.id ? System.Array.Find(Charms.Duos, d => (d.a == existing || d.b == existing) && Charms.HasDuo(d.id)) : null;
-        string lostText = lost != null ? $"조합 '{lost.name}' 사라짐" : "";
-        if (gained != null)
-        {
-            string head = $"◆ {gained.name}" + (lost != null ? $"   <color=#{ColorUtility.ToHtmlStringRGB(Swap)}>{lostText}</color>" : "");
-            Text duo = UIKit.Text(card, $"{head}\n{gained.desc}", body, 17, UIKit.Gold, TextAnchor.MiddleCenter);
-            duo.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(duo.rectTransform, 12f, 425f, CardW - 24f, 50f);
-        }
-        else if (lost != null)
-        {
-            Text duo = UIKit.Text(card, lostText, body, 17, Swap, TextAnchor.MiddleCenter);
-            UIKit.Place(duo.rectTransform, 12f, 425f, CardW - 24f, 50f);
-        }
-
+        // 아래: 단계가 오르는 모양 + 지금 든 기술인지
         string foot; Color footColor;
-        string to = Charms.Roman(choice.level);
-        if (existing == CharmId.None) { foot = "빈 칸에 새김"; footColor = Muted; }
-        else if (existing == def.id) { foot = $"강화  {Charms.Roman(before)} → {to}"; footColor = Up; }
-        else { foot = $"교체 · {Charms.Get(existing).name} {Charms.Roman(before)}"; footColor = Swap; }
+        if (before > 0) { foot = $"강화  {Charms.Roman(before)} → {Charms.Roman(choice.level)}"; footColor = Up; }
+        else if (mine) { foot = "지금 든 기술에 더함"; footColor = Up; }
+        else if (held == StolenArt.None) { foot = "이 기술도 함께 얻음"; footColor = UIKit.Gold; }
+        else { foot = $"{PlayerSteal.Name(def.art)} 기술을 빼앗으면 쓸 수 있음"; footColor = Swap; }
         Text footText = UIKit.Text(card, foot, body, 19, footColor, TextAnchor.MiddleCenter);
         UIKit.Place(footText.rectTransform, 0f, 472f, CardW, 30f);
     }

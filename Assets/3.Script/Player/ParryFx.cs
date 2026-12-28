@@ -49,18 +49,12 @@ public class ParryFx : MonoBehaviour
     [SerializeField, Range(0.1f, 1f)] float strikeGlowScale = 0.5f; // 낙뢰 번짐 폭 배율 (카메라 가까이서 화면을 덮지 않게)
     [SerializeField] float flashTime = 0.05f;
 
-    [Header("Shock Ring")]
-    [SerializeField] Material fxMaterial; // Afterimage.mat (URP Unlit 가산)
-    [SerializeField] Color innerRingColor = new Color(1f, 0.95f, 0.9f, 1f);
-    [SerializeField] Color outerRingColor = new Color(1f, 0.15f, 0.1f, 0.8f);
-    // 간파 전용 색: 패링(붉은색)과 한눈에 구분되게 청백 번개 계열
-    [SerializeField] Color kanpaInnerRingColor = new Color(0.9f, 0.97f, 1f, 1f);
-    [SerializeField] Color kanpaOuterRingColor = new Color(0.35f, 0.65f, 1f, 0.85f);
+    // [변경] 매끈한 단색 고리 두 개 → 찢긴 고리 + 엇갈린 결 + 불꽃 (StealFx.Clash). 패링 = 흰 불꽃에 붉은 테, 간파 = 청백 번개
+    [Header("Clash")]
+    [SerializeField] Material fxMaterial; // Afterimage.mat (URP Unlit 가산) — 적 잔상
     [SerializeField] Color kanpaVignetteColor = new Color(0.03f, 0.12f, 0.45f);
-    [SerializeField] float innerRingSize = 2.6f;
-    [SerializeField] float outerRingSize = 3.6f;
-    [SerializeField] float innerRingTime = 0.22f;
-    [SerializeField] float outerRingTime = 0.45f;
+    [SerializeField] float clashSize = 1.9f;
+    [SerializeField] float clashTime = 0.42f;
 
     [Header("Enemy Ghost")]
     [SerializeField] bool enemyGhost = true;
@@ -85,12 +79,10 @@ public class ParryFx : MonoBehaviour
     [SerializeField] AudioClip kanpaClip;  // 간파에만 겹쳐 재생 
     [SerializeField, Range(0f, 1f)] float volume = 0.9f;
 
-    class Ring { public LineRenderer Line; public Vector3 Center; public float Age, Life, Size; public Color Color; }
+
     class Ghost { public GameObject Root; public List<Mesh> Meshes; public List<Renderer> Renderers; public Vector3 Start, Drift; public float Age; }
 
-    const int RingSegments = 48;
 
-    readonly List<Ring> rings = new List<Ring>();
     readonly List<Ghost> ghosts = new List<Ghost>();
     MaterialPropertyBlock block;
     Camera cam;
@@ -98,7 +90,6 @@ public class ParryFx : MonoBehaviour
 
     // 뇌락: 입력 창 동안 칼에 잔번개, 착지 순간 금빛 충격 + 낙뢰 2줄
     [Header("뇌락")]
-    [SerializeField] Color smashRingColor = new Color(1f, 0.82f, 0.35f, 0.9f);
     [SerializeField] float smashRingSize = 4.5f;
     [SerializeField] float smashPunch = 0.25f;
     [SerializeField] float bladeSparkInterval = 0.06f;
@@ -185,14 +176,13 @@ public class ParryFx : MonoBehaviour
             OnKanpaClashed(enemy, point);
             return;
         }
-        Play(enemy, point, parryStrength, parryStrike, null, innerRingColor, outerRingColor, vignetteColor);
+        Play(enemy, point, parryStrength, parryStrike, null, StealFx.Steel, vignetteColor);
     }
     void OnKanpaClashed(GameObject enemy, Vector3 point) =>
-        Play(enemy, point, 1f, kanpaStrike, kanpaClip, kanpaInnerRingColor, kanpaOuterRingColor, kanpaVignetteColor); // 낙뢰는 뇌락에서
+        Play(enemy, point, 1f, kanpaStrike, kanpaClip, StealFx.Blue, kanpaVignetteColor); // 낙뢰는 뇌락에서
 
     // strength(0~1)로 패링·간파 크기를 구분
-    void Play(GameObject enemy, Vector3 point, float strength, bool strike, AudioClip extraClip,
-        Color inner, Color outer, Color vignetteTint)
+    void Play(GameObject enemy, Vector3 point, float strength, bool strike, AudioClip extraClip, StealFx.Palette palette, Color vignetteTint)
     {
         // 적이 아직 공격 자세일 때 호출되므로 잔상은 가장 먼저 굽는다
         if (enemyGhost) SpawnGhost(enemy, point);
@@ -214,8 +204,7 @@ public class ParryFx : MonoBehaviour
 
         pulseStart = Time.unscaledTime;
         pulseHold = hold;
-        SpawnRing(point, inner, innerRingSize * size, innerRingTime, 0.06f);
-        SpawnRing(point, outer, outerRingSize * size, outerRingTime, 0.22f * size);
+        StealFx.Clash(point, clashSize * size, clashTime, palette);
         if (vig != null) vig.color.value = vignetteTint;
 
         if (strike) ThunderBolt3D.Strike(enemy.transform.position + Vector3.up * strikeHeight, enemy.transform.position, 0.9f, 2); // 입체 낙뢰
@@ -230,7 +219,7 @@ public class ParryFx : MonoBehaviour
     {
         float dt = Time.unscaledDeltaTime;
         UpdatePulse();
-        UpdateRings(dt);
+
         UpdateGhosts(dt);
     }
 
@@ -333,7 +322,6 @@ public class ParryFx : MonoBehaviour
         if (w <= 0f) pulseStart = -1f;
     }
 
-    // ===== 충격 링 =====
     // ===== 뇌락 =====
     void OnFollowReady(float duration)
     {
@@ -368,77 +356,14 @@ public class ParryFx : MonoBehaviour
 
     void OnSmashLanded(Vector3 center)
     {
-        Vector3 ground = center + Vector3.up * 0.2f;
         ThunderBolt3D.Strike(center + Vector3.up * strikeHeight, center, 1.1f, 3); // 입체 낙뢰
-        SpawnRing(ground, smashRingColor, smashRingSize, 0.35f, 0.25f);
-        SpawnRing(ground, innerRingColor, smashRingSize * 0.6f, 0.2f, 0.08f);
+        StealFx.Shock(center, smashRingSize, 1.2f, StealFx.Gold, true); // [변경] 화면을 보던 고리 → 땅을 따라 퍼지는 충격파
         if (followCamera != null)
         {
             followCamera.Punch(smashPunch, 0.03f, 0.12f, 0.3f, 0f);
             followCamera.Shake(0.22f, 0.25f);
         }
         if (impactClip != null) audioSource.PlayOneShot(impactClip, volume * AudioOptions.SfxVolume);
-    }
-
-    void SpawnRing(Vector3 center, Color c, float size, float life, float width)
-    {
-        if (fxMaterial == null) return;
-
-        Ring ring = rings.Find(r => !r.Line.gameObject.activeSelf);
-        if (ring == null)
-        {
-            var go = new GameObject("ParryRing");
-            var line = go.AddComponent<LineRenderer>();
-            line.loop = true;
-            line.useWorldSpace = true;
-            line.positionCount = RingSegments;
-            line.sharedMaterial = fxMaterial;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            ring = new Ring { Line = line };
-            rings.Add(ring);
-        }
-
-        ring.Center = center;
-        ring.Age = 0f;
-        ring.Life = life;
-        ring.Size = size;
-        ring.Color = c;
-        ring.Line.widthMultiplier = width;
-        ring.Line.gameObject.SetActive(true);
-        DrawRing(ring, 0f);
-    }
-
-    void UpdateRings(float dt)
-    {
-        foreach (Ring r in rings)
-        {
-            if (!r.Line.gameObject.activeSelf) continue;
-            r.Age += dt;
-            float k = r.Age / r.Life;
-            if (k >= 1f) { r.Line.gameObject.SetActive(false); continue; }
-            DrawRing(r, k);
-        }
-    }
-
-    // 카메라를 마주 보는 원을 ease-out으로 키우며 흐리게
-    void DrawRing(Ring r, float k)
-    {
-        Transform view = cam != null ? cam.transform : transform;
-        float eased = 1f - (1f - k) * (1f - k);
-        float radius = Mathf.Lerp(0.2f, r.Size, eased);
-
-        for (int i = 0; i < RingSegments; i++)
-        {
-            float a = i * Mathf.PI * 2f / RingSegments;
-            r.Line.SetPosition(i, r.Center + (view.right * Mathf.Cos(a) + view.up * Mathf.Sin(a)) * radius);
-        }
-
-        Color c = r.Color;
-        c.a *= (1f - k) * (1f - k);
-        r.Line.GetPropertyBlock(block);
-        block.SetColor(BaseColorId, c);
-        r.Line.SetPropertyBlock(block);
     }
 
     // ===== 적 잔상: 공격하던 자세를 흰 껍데기로 남기고 뒤로 밀리며 흩어짐 =====

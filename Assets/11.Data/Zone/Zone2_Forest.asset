@@ -25,6 +25,7 @@ MonoBehaviour:
   gateEast: 0
   gateWest: 0
   strength: 1.2
+  healthStrength: 1.3
   maxAttackers: 3
   terrainSize: 110
   hillHeight: 12

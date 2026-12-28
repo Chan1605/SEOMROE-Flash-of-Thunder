@@ -161,6 +161,7 @@ public class VillagePortal : MonoBehaviour
         // 잠긴 문: 범위에 들어오는 순간(또는 E) 안내 연출
         bool entered = near && !wasNear;
         wasNear = near;
+        if (near) PlayerSteal.HoldKey(); // [변경] 문 앞에서는 E가 이동
         if (!near || showing || GamePause.IsPaused || SceneTransition.Busy) return;
         if (SkillTreeMenu.Instance != null && SkillTreeMenu.Instance.IsOpen) return;
         Keyboard kb = Keyboard.current;

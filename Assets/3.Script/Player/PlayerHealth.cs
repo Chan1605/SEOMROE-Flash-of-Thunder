@@ -66,6 +66,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public bool IsDead => dead;
     public void SetInvulnerable(float seconds) => invulnerableTimer = Mathf.Max(0f, seconds); // 궁극기 연출 동안 (0이면 해제)
     public event System.Action<DamageInfo> Damaged; // 피격 이펙트용
+    public System.Func<DamageInfo, bool> Absorb; // [변경] true면 이 공격을 받아 냄 (PlayerSteal의 철벽. 비어 있으면 예전과 같음)
     // 구독자(ZoneArena)가 있으면 사망 → 구역 입구에서 부활, 없으면 예전처럼 테스트용 체력 회복
     public event System.Action Died;
     // [변경] 소리 · 배경음용 알림. 정적이라 Died 구독자 수(테스트용 회복 판정)에 영향 없음
@@ -136,6 +137,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (parry != null && parry.IsInvulnerable) return HitResult.Ignored;
         if (kanpa != null && kanpa.IsInvulnerable) return HitResult.Ignored; // 뇌락 착지 전까지 무적
         if (kanpa != null && kanpa.TryCounter(info)) return HitResult.Countered; // 피해 없이 적을 경직
+
+        if (Absorb != null && Absorb(info)) return HitResult.Blocked; // [변경] 빼앗은 철벽: 피해 · 경직 없이 받아 냄
 
         // 가드 제거 (방어는 회피·간파 두 갈래)
 
