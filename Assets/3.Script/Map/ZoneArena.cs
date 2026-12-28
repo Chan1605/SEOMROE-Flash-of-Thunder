@@ -97,6 +97,7 @@ public class ZoneArena : MonoBehaviour
     // 어느 구역인지 몰라도 구독할 수 있게 정적 이벤트로 알림
     public static event Action<ZoneArena> AnyEntered;
     public static event Action<ZoneArena> AnyCleared;
+    public static event Action<ZoneArena> AnyFightStarted; // [변경] 전투 시작 · 재도전 (구역 평가 ZoneGrade)
     // 연출용 (ZoneFx): 적 등장 위치 / 웨이브 마지막 적이 쓰러진 위치 · 구역 마지막 웨이브인지
     public static event Action<Vector3> AnyEnemySpawned;
     public static event Action<ZoneArena, EnemySwordsman> AnyEnemyCreated; // 생성 직후(Start 전) → 던전 중간보스 배율 · 이름
@@ -176,6 +177,7 @@ public class ZoneArena : MonoBehaviour
     {
         state = State.Fighting;
         Fighting = this;
+        AnyFightStarted?.Invoke(this);
         SetActive(entranceBarrier, true);
 
         // 미리 둔 적이 있으면 그들이 첫 상대, 없으면 잠시 뒤 1웨이브
@@ -195,6 +197,7 @@ public class ZoneArena : MonoBehaviour
     {
         if (waveTimer > 0f)
         {
+            if (CharmPicker.Pending) return; // [변경] 시련: 부적을 고를 때까지 다음 웨이브를 내지 않음
             waveTimer -= Time.deltaTime;
             if (waveTimer <= 0f) SpawnWave(endless ? BuildEndlessWave(waveIndex++) : waves[waveIndex++]);
             return;

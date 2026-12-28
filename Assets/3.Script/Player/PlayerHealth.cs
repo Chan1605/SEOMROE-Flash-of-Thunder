@@ -351,6 +351,12 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         health = maxHealth;
     }
 
+    // [변경] 부적 대신 고르는 회복
+    public void Heal(float amount)
+    {
+        if (!dead) health = Mathf.Min(maxHealth, health + amount);
+    }
+
     public void Revive(float invulnerable = 1.5f)
     {
         dead = false;

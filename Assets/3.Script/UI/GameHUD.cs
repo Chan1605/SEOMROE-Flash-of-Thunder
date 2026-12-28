@@ -663,7 +663,9 @@ public class GameHUD : MonoBehaviour
         }
         if (enemyText != null)
         {
-            if (changed) enemyText.text = zone.Endless ? $"남은 적 {alive}   ·   최고 {ZoneArena.TrialBest}" : $"남은 적 {alive}";
+            if (changed) enemyText.text = zone.Endless
+                ? $"남은 적 {alive}   ·   부적까지 {CharmPicker.TrialWavesLeft(wave)}웨이브   ·   최고 {ZoneArena.TrialBest}" // [변경]
+                : $"남은 적 {alive}";
             if (alive < lastAlive) UITween.Punch(enemyText.transform, 0.18f, 0.2f);
         }
         lastWave = wave;

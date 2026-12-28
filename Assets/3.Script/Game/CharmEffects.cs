@@ -8,10 +8,9 @@ using UnityEngine.SceneManagement;
 // 부적 효과는 모두 금빛 번개 + 금빛 글자 + 왼쪽 목록 번쩍임으로 구분 (기존 푸른 번개와 섞이지 않게)
 public class CharmEffects : MonoBehaviour
 {
+    // [변경] 단계마다 달라지는 수치는 Charms의 표에 있음 (설명 문구와 같은 값을 쓰게)
     [Header("뇌전 전이")]
-    [SerializeField] int spreadHops = 3;
     [SerializeField] float spreadRange = 8f;
-    [SerializeField] float spreadDamage = 55f;
     [SerializeField] float spreadPosture = 30f;
     [SerializeField] float spreadInterval = 0.07f;
 
@@ -19,27 +18,15 @@ public class CharmEffects : MonoBehaviour
     [SerializeField] float singleMarkShake = 0.45f;
 
     [Header("반격 낙뢰")]
-    [SerializeField] float parryBoltDamage = 90f;
     [SerializeField] float parryBoltPosture = 60f;
-    [SerializeField] float parryBoltRadius = 3f;
-    [SerializeField] float parryBoltSplash = 40f;
-    [SerializeField] int duoSpreadCount = 3;
 
     [Header("잔영 낙뢰")]
-    [SerializeField] int dodgeStrikes = 5;
     [SerializeField] float dodgeRange = 10f;
-    [SerializeField] float dodgeDamage = 45f;
     [SerializeField] float dodgeInterval = 0.07f;
 
-    [Header("뇌정 축적")]
-    [SerializeField] float storedRatio = 0.6f;
-    [SerializeField] float storedCap = 600f;
-    [SerializeField] float storedRadius = 7f;
-
-    [Header("환뢰 · 천둥 공명 · 과부하")]
-    [SerializeField] float rechargeAmount = 1f;
-    [SerializeField] float resonanceGain = 0.34f;
+    [Header("과부하")]
     [SerializeField] float overloadRefund = 1f;
+    [SerializeField] float overloadRadius = 6f;
 
     [Header("공통 연출")]
     [SerializeField] float thunderVolume = 0.55f;
@@ -58,6 +45,11 @@ public class CharmEffects : MonoBehaviour
     ThirdPersonCamera followCamera;
     float stored;
     int ultimateTier; // 지금 쓴 궁극기 칸 수 (과부하 환급 판단용)
+    static float dodgedAt = -99f; // 마지막 저스트 회피 (조합 '잔영 일섬')
+
+    // [변경] 일점 필살 피해 배율 (PlayerSkill이 읽음)
+    public static float MarkDamageScale => Charms.MarkDamage * (MarkEmpowered ? Charms.EmpoweredMarkScale : 1f);
+    static bool MarkEmpowered => Charms.HasDuo(DuoId.EmpoweredMark) && Time.unscaledTime - dodgedAt <= Charms.EmpoweredMarkTime;
 
     // ===== 자동 부착 =====
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -78,6 +70,7 @@ public class CharmEffects : MonoBehaviour
 
     void Awake()
     {
+        dodgedAt = -99f;
         skill = GetComponent<PlayerSkill>();
         parry = GetComponentInChildren<PlayerParry>();
         kanpa = GetComponentInChildren<PlayerKanpa>();
@@ -119,7 +112,7 @@ public class CharmEffects : MonoBehaviour
     // ===== 섬뢰일도 =====
     void OnTargetCut(Vector3 cutPosition)
     {
-        if (Charms.Has(CharmId.ChainSpread)) StartCoroutine(Spread(cutPosition, null, spreadHops, CharmId.ChainSpread, "전이"));
+        if (Charms.Has(CharmId.ChainSpread)) StartCoroutine(Spread(cutPosition, null, Charms.SpreadHops, CharmId.ChainSpread, "전이"));
     }
 
     void OnMarkCut(Vector3 cutPosition) // 표식한 그 한 명 (경로에서 스친 적은 제외)
@@ -128,8 +121,9 @@ public class CharmEffects : MonoBehaviour
         Sky(cutPosition, 1.8f, 3);
         Shake(singleMarkShake);
         Thunder(cutPosition, 1f);
-        DamageEvents.RaiseLabel(cutPosition + Vector3.up * 2.6f, "필살", LabelColor);
+        DamageEvents.RaiseLabel(cutPosition + Vector3.up * 2.6f, MarkEmpowered ? "잔영 필살" : "필살", LabelColor);
         CharmHud.Pulse(CharmId.SingleMark);
+        if (MarkEmpowered) CharmHud.PulseDuo(DuoId.EmpoweredMark);
     }
 
     // 핵심: 한 적에서 다음 적으로 번개가 차례로 튐 (이미 맞은 적은 건너뜀)
@@ -138,6 +132,7 @@ public class CharmEffects : MonoBehaviour
         var hit = new HashSet<EnemySwordsman>();
         if (origin != null) hit.Add(origin);
         bool pulsed = false;
+        float damage = Charms.SpreadDamage;
         for (int i = 0; i < hops; i++)
         {
             EnemySwordsman next = Nearest(from, spreadRange, 0.8f, hit);
@@ -145,7 +140,7 @@ public class CharmEffects : MonoBehaviour
             hit.Add(next);
             Vector3 to = next.transform.position;
             ThunderBolt3D.StrikeGold(from + Vector3.up * 1.2f, to + Vector3.up * 1.1f, 1.1f, 2);
-            Zap(next, spreadDamage, spreadPosture, true, false);
+            Zap(next, damage, spreadPosture, true, false);
             Label(next, label);
             if (!pulsed) { CharmHud.Pulse(source); pulsed = true; }
             from = to;
@@ -162,30 +157,39 @@ public class CharmEffects : MonoBehaviour
 
         Vector3 p = enemy.transform.position;
         Sky(p, 1.6f, 3);
-        WaveFx.Ring(p, parryBoltRadius);
+        float radius = Charms.BoltRadius, splash = Charms.BoltSplash;
+        WaveFx.Ring(p, radius);
         Thunder(p, 1f);
         Shake(0.3f);
-        Zap(enemy, parryBoltDamage, parryBoltPosture, true, false);
+        Zap(enemy, Charms.BoltDamage, parryBoltPosture, true, false);
         Label(enemy, "반격 낙뢰");
-        foreach (EnemySwordsman e in NearestList(p, parryBoltRadius, 99, enemy)) Zap(e, parryBoltSplash, parryBoltSplash, true, false);
+        foreach (EnemySwordsman e in NearestList(p, radius, 99, enemy)) Zap(e, splash, splash, true, false);
         CharmHud.Pulse(CharmId.ParryBolt);
 
         // 반격 낙뢰 + 뇌전 전이 → 받아친 적에서 주변으로 이어짐
-        if (Charms.DuoParrySpread)
+        if (Charms.HasDuo(DuoId.ParrySpread))
         {
-            StartCoroutine(Spread(p, enemy, duoSpreadCount, CharmId.ChainSpread, Charms.DuoParrySpreadName));
-            CharmHud.PulseDuo();
+            StartCoroutine(Spread(p, enemy, Charms.ParrySpreadHops, CharmId.ChainSpread, "연환 뇌격"));
+            CharmHud.PulseDuo(DuoId.ParrySpread);
+        }
+        // [변경] 반격 낙뢰 + 천둥 공명 → 받아칠 때마다 궁극기 게이지
+        if (Charms.HasDuo(DuoId.Judgement) && ultimate != null)
+        {
+            ultimate.AddGauge(Charms.JudgementGain);
+            CharmHud.PulseDuo(DuoId.Judgement);
         }
     }
 
     void OnJustDodged()
     {
+        dodgedAt = Time.unscaledTime;
         if (Charms.Has(CharmId.DodgeStorm)) StartCoroutine(DodgeStorm());
     }
 
     IEnumerator DodgeStorm()
     {
-        List<EnemySwordsman> targets = NearestList(transform.position, dodgeRange, dodgeStrikes, null);
+        float dodgeDamage = Charms.StormDamage;
+        List<EnemySwordsman> targets = NearestList(transform.position, dodgeRange, Charms.StormCount, null);
         if (targets.Count == 0) yield break;
         CharmHud.Pulse(CharmId.DodgeStorm);
         Thunder(transform.position, 0.8f);
@@ -211,7 +215,8 @@ public class CharmEffects : MonoBehaviour
     void OnEnchantEnded()
     {
         if (!Charms.Has(CharmId.StoredCharge) || stored <= 0f) return;
-        float damage = Mathf.Round(Mathf.Min(stored * storedRatio, storedCap));
+        float damage = Mathf.Round(Mathf.Min(stored * Charms.StoredRatio, Charms.StoredCap));
+        float storedRadius = Charms.StoredRadius;
         stored = 0f;
 
         // 모아 둔 피해를 둘레 낙뢰 + 금빛 중심으로 한 번에
@@ -226,21 +231,36 @@ public class CharmEffects : MonoBehaviour
         Thunder(center, 1f);
         Shake(0.55f);
         DamageEvents.RaiseLabel(center + Vector3.up * 2.8f, "뇌정 방출 " + Mathf.RoundToInt(damage), LabelColor);
-        foreach (EnemySwordsman e in NearestList(center, storedRadius, 99, null)) Zap(e, damage, damage * 0.4f, true, true, true); // [변경] 모은 값은 이미 실제로 들어간 피해
+        List<EnemySwordsman> targets = NearestList(center, storedRadius, 99, null);
+        foreach (EnemySwordsman e in targets) Zap(e, damage, damage * 0.4f, true, true, true); // [변경] 모은 값은 이미 실제로 들어간 피해
         CharmHud.Pulse(CharmId.StoredCharge);
+
+        // [변경] 뇌정 축적 + 과부하 → 맞은 적만큼 궁극기 게이지
+        if (Charms.HasDuo(DuoId.ChargeCycle) && ultimate != null && targets.Count > 0)
+        {
+            ultimate.AddGauge(Mathf.Min(targets.Count * Charms.ChargeCycleGain, Charms.ChargeCycleMax));
+            CharmHud.PulseDuo(DuoId.ChargeCycle);
+        }
     }
 
     void OnKilled(EnemySwordsman enemy)
     {
         if (Charms.Has(CharmId.Recharge) && enchant != null && enchant.IsActive && thunder != null)
         {
-            thunder.Add(rechargeAmount);
-            if (enemy != null) DamageEvents.RaiseLabel(enemy.transform.position + Vector3.up * 2.4f, "뇌기 +" + rechargeAmount, LabelColor);
+            thunder.Add(Charms.RechargeAmount);
+            if (enemy != null) DamageEvents.RaiseLabel(enemy.transform.position + Vector3.up * 2.4f, $"뇌기 +{Charms.RechargeAmount:0.#}", LabelColor);
             CharmHud.Pulse(CharmId.Recharge);
+
+            // [변경] 환뢰 + 뇌전 전이 → 쓰러진 적에게서 번개가 번짐 (그 번개로 쓰러뜨려도 또 번짐)
+            if (enemy != null && Charms.HasDuo(DuoId.AvatarChain))
+            {
+                StartCoroutine(Spread(enemy.transform.position, enemy, Charms.AvatarChainHops, CharmId.ChainSpread, "번짐"));
+                CharmHud.PulseDuo(DuoId.AvatarChain);
+            }
         }
         if (Charms.Has(CharmId.Resonance) && ultimate != null)
         {
-            ultimate.AddGauge(resonanceGain);
+            ultimate.AddGauge(Charms.ResonanceGain);
             CharmHud.Pulse(CharmId.Resonance);
         }
     }
@@ -256,6 +276,18 @@ public class CharmEffects : MonoBehaviour
         Sky(transform.position, 1.4f, 2);
         DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.4f, "과부하", LabelColor);
         CharmHud.Pulse(CharmId.Overload);
+
+        // [변경] Ⅱ단계부터: 끝나는 순간 주변 낙뢰
+        float burst = Charms.OverloadBurst;
+        if (burst <= 0f) return;
+        WaveFx.Ring(transform.position, overloadRadius);
+        Thunder(transform.position, 0.9f);
+        Shake(0.35f);
+        foreach (EnemySwordsman e in NearestList(transform.position, overloadRadius, 99, null))
+        {
+            Sky(e.transform.position, 1.2f, 2);
+            Zap(e, burst, burst * 0.4f, true, false);
+        }
     }
 
     // ===== 도우미 =====

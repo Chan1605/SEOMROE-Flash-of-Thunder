@@ -24,7 +24,7 @@ public class CharmHud : MonoBehaviour
     Canvas canvas;
     Font body;
     readonly Dictionary<CharmId, Row> rows = new Dictionary<CharmId, Row>();
-    Row duoRow;
+    readonly Dictionary<DuoId, Row> duoRows = new Dictionary<DuoId, Row>(); // [변경] 조합 여러 개
     bool training;
 
     public static void Pulse(CharmId id)
@@ -32,9 +32,9 @@ public class CharmHud : MonoBehaviour
         if (instance != null && instance.rows.TryGetValue(id, out Row row)) row.pulse = PulseTime;
     }
 
-    public static void PulseDuo()
+    public static void PulseDuo(DuoId id)
     {
-        if (instance != null && instance.duoRow != null) instance.duoRow.pulse = PulseTime;
+        if (instance != null && instance.duoRows.TryGetValue(id, out Row row)) row.pulse = PulseTime;
     }
 
     void Start()
@@ -66,7 +66,7 @@ public class CharmHud : MonoBehaviour
 
         float dt = Time.unscaledDeltaTime; // 히트스톱 · 슬로 중에도 같은 속도
         foreach (Row row in rows.Values) Animate(row, dt);
-        if (duoRow != null) Animate(duoRow, dt);
+        foreach (Row row in duoRows.Values) Animate(row, dt);
     }
 
     static void Animate(Row row, float dt)
@@ -85,17 +85,22 @@ public class CharmHud : MonoBehaviour
     {
         foreach (Row row in rows.Values) Destroy(row.rect.gameObject);
         rows.Clear();
-        if (duoRow != null) Destroy(duoRow.rect.gameObject);
-        duoRow = null;
+        foreach (Row row in duoRows.Values) Destroy(row.rect.gameObject);
+        duoRows.Clear();
 
         int i = 0;
         foreach (CharmId id in Charms.Equipped)
         {
             Charms.Def def = Charms.Get(id);
-            rows[id] = MakeRow(TopY + i * RowH, def.name, Charms.SlotName(def.slot), UiIcons.Get(def.icon));
+            rows[id] = MakeRow(TopY + i * RowH, $"{def.name} {Charms.Roman(Charms.Level(id))}", Charms.SlotName(def.slot), UiIcons.Get(def.icon));
             i++;
         }
-        if (Charms.DuoParrySpread) duoRow = MakeRow(TopY + i * RowH, "◆ " + Charms.DuoParrySpreadName, "조합", null);
+        foreach (Charms.Duo duo in Charms.Duos)
+        {
+            if (!Charms.HasDuo(duo.id)) continue;
+            duoRows[duo.id] = MakeRow(TopY + i * RowH, "◆ " + duo.name, duo.desc, null);
+            i++;
+        }
     }
 
     // 줄 하나: 왼쪽 가운데를 기준으로 커지도록 피벗을 둠

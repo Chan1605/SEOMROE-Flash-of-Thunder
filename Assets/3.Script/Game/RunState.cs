@@ -16,7 +16,8 @@ public static class RunState
     static int level, xp;
     static Vector4 bonus;
     static readonly HashSet<string> flags = new HashSet<string>();
-    static readonly List<CharmId> charms = new List<CharmId>(); // 떠나기 직전 끼고 있던 부적 (연습장에서 돌아올 때 되돌림, 저장 파일엔 안 넣음)
+    static readonly List<CharmId> charms = new List<CharmId>(); // 떠나기 직전 끼고 있던 부적 (연습장에서 돌아올 때 되돌림) // [변경] 저장 파일에도 넣음
+    static readonly List<int> charmLevels = new List<int>();    // [변경] 위 부적의 단계 (같은 순서)
 
     public static string SpawnAt { get; set; }
     public static float UltimateGauge { get; private set; } // 궁극기 게이지 (PlayerUltimate가 Start에서 읽음)
@@ -41,6 +42,7 @@ public static class RunState
         ThunderGauge = 0f;
         flags.Clear();
         charms.Clear();
+        charmLevels.Clear();
         Charms.Clear(); // 새 판이면 부적도 비움
     }
 
@@ -59,8 +61,14 @@ public static class RunState
         PlayerThunder thunder = Object.FindAnyObjectByType<PlayerThunder>();
         ThunderGauge = thunder != null ? thunder.Gauge : 0f; // 던전 → 흑뢰 등 씬을 넘어도 뇌기 유지
 
+        Charms.EndTrial(); // [변경] 시련 도중 떠나면 시련에서 얻은 부적은 두고 감
         charms.Clear();
-        charms.AddRange(Charms.Equipped);
+        charmLevels.Clear();
+        foreach (CharmId id in Charms.Equipped)
+        {
+            charms.Add(id);
+            charmLevels.Add(Charms.Level(id));
+        }
 
         PlayerStats stats = Object.FindAnyObjectByType<PlayerStats>();
         hasStats = stats != null;
@@ -76,7 +84,7 @@ public static class RunState
     public static void RestoreCharms()
     {
         Charms.Clear();
-        foreach (CharmId id in charms) Charms.Equip(id);
+        for (int i = 0; i < charms.Count; i++) Charms.Equip(charms[i], charmLevels[i]);
     }
 
     // 저장 파일(SaveGame)용: 지금 상태를 JSON으로 / JSON에서 되살림
@@ -92,6 +100,7 @@ public static class RunState
         public Vector4 bonus;
         public string[] flags;
         public float ultimate;
+        public int[] charms, charmLevels; // [변경] 예전 저장본엔 없음 → 빈 부적
     }
 
     public static string ToJson()
@@ -107,6 +116,8 @@ public static class RunState
             bonus = bonus,
             flags = new List<string>(flags).ToArray(),
             ultimate = UltimateGauge,
+            charms = charms.ConvertAll(id => (int)id).ToArray(),
+            charmLevels = charmLevels.ToArray(),
         };
         return JsonUtility.ToJson(s);
     }
@@ -125,6 +136,14 @@ public static class RunState
         bonus = s.bonus;
         if (s.flags != null) foreach (string f in s.flags) flags.Add(f);
         UltimateGauge = s.ultimate;
+        // [변경] 부적: 여기선 목록만 채움 → 씬을 옮길 때 SceneTransition(keepSnapshot)이 RestoreCharms로 끼움
+        if (s.charms != null)
+            for (int i = 0; i < s.charms.Length; i++)
+            {
+                if (Charms.Get((CharmId)s.charms[i]) == null) continue;
+                charms.Add((CharmId)s.charms[i]);
+                charmLevels.Add(s.charmLevels != null && i < s.charmLevels.Length ? s.charmLevels[i] : 1);
+            }
         return true;
     }
 
