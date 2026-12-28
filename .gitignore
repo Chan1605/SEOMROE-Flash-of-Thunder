@@ -71,7 +71,7 @@ desktop.ini
 # ===== 이 프로젝트 전용 =====
 # 에셋스토어 유료/외부 에셋 (라이선스상 재배포 불가) - README에 사용 에셋 목록 기재
 
-# DOTween (에셋스토어 배포본)
+# [변경] DOTween은 ThirdParty(비공개 서브모듈)로 옮김. 아래는 옛 위치에 다시 Import했을 때 공개 저장소에 올라가지 않게 막는 용도
 /[Aa]ssets/Plugins/Demigiant/
 /[Aa]ssets/Plugins/Demigiant.meta
 
@@ -81,6 +81,6 @@ desktop.ini
 /[Aa]ssets/_TerrainAutoUpgrade/
 /[Aa]ssets/_TerrainAutoUpgrade.meta
 
-# [변경] NatureManufacture Forest Environment (에셋스토어 유료, 약 4GB) - 저장소 · LFS에 올리지 않음. 다른 PC에선 Package Manager에서 다시 받고 URP 17.1 지원팩까지 Import
+# [변경] NatureManufacture Forest Environment (에셋스토어 유료, 약 4GB) - 저장소 · LFS에 올리지 않음. 다른 PC로는 이 폴더와 .meta를 압축 파일로 옮김 (LFS 무료 한도 10GB 초과 방지)
 /[Aa]ssets/NatureManufacture Assets/
 /[Aa]ssets/NatureManufacture Assets.meta
