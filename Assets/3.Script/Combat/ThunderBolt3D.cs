@@ -5,7 +5,7 @@ using UnityEngine;
 //  굵은 낙뢰는 떨어진 자리에 순간 불빛 + 튀는 불꽃. 카메라 가까이 지나가는 줄기는 셰이더가 흐리게 (화면을 하얗게 덮지 않게)
 //  시간은 실제 시간 (히트스톱 · 궁극기 정지 중에도 흐름)
 // 사용: ThunderBolt3D.Strike(하늘, 바닥, 굵기 배율, 곁가지 수). 오브젝트는 재사용(풀)
-//  Strike 푸른 번개(플레이어) · StrikeDark 검붉은 번개(보스 흑뢰) · StrikeGold 푸름과 금빛을 섞음(뇌신)
+//  Strike 푸른 번개(플레이어. 장비 흑뢰를 들면 검붉게) · StrikeDark 검붉은 번개(보스 흑뢰) · StrikeGold 푸름과 금빛을 섞음(뇌신)
 // [변경] 관 메시 → 띠 + 공용 셰이더 (매끈한 네온 막대처럼 보이던 문제)
 public class ThunderBolt3D : MonoBehaviour
 {
@@ -21,7 +21,7 @@ public class ThunderBolt3D : MonoBehaviour
     float thickness, age, nextShape;
     int used;
 
-    public static void Strike(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) => Get().Begin(sky, ground, thickness, branches, StealFx.Blue);
+    public static void Strike(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) => Get().Begin(sky, ground, thickness, branches, Gear.Thunder);
     public static void StrikeDark(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) => Get().Begin(sky, ground, thickness * 1.15f, branches, StealFx.Foe);
     public static void StrikeGold(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) =>
         Get().Begin(sky, ground, thickness, branches, Random.value < 0.6f ? StealFx.Gold : StealFx.Blue);

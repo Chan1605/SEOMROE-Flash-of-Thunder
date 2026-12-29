@@ -130,6 +130,20 @@ public class PlayerEnchant : MonoBehaviour
         return before - remaining;
     }
 
+    // 천둥지기(Gear): 강림 중 쓰러뜨릴 때마다 시간이 늘어남 (처음 길이까지)
+    void OnKilled(EnemySwordsman enemy)
+    {
+        if (!Gear.Has(GearEffect.AvatarExtend) || !IsActive || finishing) return;
+        remaining = Mathf.Min(total, remaining + Gear.AvatarPerKill);
+        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.4f, $"강림 +{Gear.AvatarPerKill:0}초", Gear.Get(GearId.StormKeeper).color);
+    }
+
+    // 도전을 시작할 때 켜져 있던 강림을 조용히 끔 (StealArena)
+    public void EndNow()
+    {
+        if (IsActive && !finishing) Finish(false);
+    }
+
     // [변경] 뇌신참을 모으는 중 (발사 전). 이 동안 PlayerHealth.ActionLocked가 켜져 회피 · 궁극기 · Q · 처형으로 끊을 수 없음
     public bool FinisherCharging => finishing && !finisherSwung;
 
@@ -161,6 +175,7 @@ public class PlayerEnchant : MonoBehaviour
         enchantAction.Enable();
         if (weapon != null) weapon.OnHit += OnWeaponHit;
         if (combat != null) combat.SwingStarted += OnSwingStarted;
+        EnemySwordsman.AnyKilled += OnKilled;
     }
 
     void OnDisable()
@@ -169,6 +184,7 @@ public class PlayerEnchant : MonoBehaviour
         wavePending = false;
         if (weapon != null) weapon.OnHit -= OnWeaponHit;
         if (combat != null) combat.SwingStarted -= OnSwingStarted;
+        EnemySwordsman.AnyKilled -= OnKilled;
         if (finishing) // 뇌신참 도중 꺼지면 잠금 · 카메라 원래대로
         {
             StopAllCoroutines();
@@ -248,17 +264,44 @@ public class PlayerEnchant : MonoBehaviour
         waveDue = Time.time + WaveWait;
     }
 
+    // 강림이 아닐 때 검기 한 번 (섬전 부적 · PlayerGear). 칼이 앞을 지나는 순간 나감. forks = 갈래 수
+    float extraRange, extraDamage;
+    int extraForks;
+
+    public void QueueWave(float range, float damage, int forks)
+    {
+        if (IsActive || finishing) return; // 강림 중에는 이미 휘두를 때마다 나감
+        extraRange = range;
+        extraDamage = damage;
+        extraForks = forks;
+        lastTip = LocalTip();
+        wavePending = true;
+        waveDue = Time.time + WaveWait;
+    }
+
+    Vector3 LocalTip() => trail != null ? Quaternion.Inverse(transform.rotation) * (trail.Tip - transform.position) - Vector3.up * 1.2f : Vector3.forward; // 어깨 높이 기준
+
     // 판정이 켜질 때 칼은 아직 몸 뒤에 있음 → 칼끝이 앞을 지나는 프레임에, 칼이 그은 각도로 검기를 냄
     void LateUpdate()
     {
         if (!IsActive && !wavePending) return;
-        Vector3 tip = trail != null ? Quaternion.Inverse(transform.rotation) * (trail.Tip - transform.position) - Vector3.up * 1.2f : Vector3.forward; // 어깨 높이 기준
+        Vector3 tip = LocalTip();
         Vector3 axis = Vector3.Cross(lastTip, tip); // 칼이 도는 축
         lastTip = tip;
         if (!wavePending || (tip.z < 0.5f && Time.time < waveDue)) return;
         wavePending = false;
         Vector3 forward = WaveDirection(); // 락온 중엔 몸 방향과 상관없이 대상 쪽으로
         PlayWaveSound();
+        if (!IsActive && extraForks > 0)
+        {
+            for (int i = 0; i < extraForks; i++)
+            {
+                Vector3 way = Quaternion.Euler(0f, (i - (extraForks - 1) * 0.5f) * 24f, 0f) * forward;
+                SlashWave.Fire(gameObject, transform.position + Vector3.up * 1.1f + way * 0.6f, way, new Vector2(axis.y, -axis.x), extraRange, 4.6f, extraDamage, 12f, waveSpeed, 0.7f);
+            }
+            extraForks = 0;
+            return;
+        }
         SlashWave.Fire(gameObject, transform.position + Vector3.up * 1.1f + forward * 0.6f, forward, new Vector2(axis.y, -axis.x),
             waveRange, waveWidth, waveDamage, wavePosture, waveSpeed);
     }

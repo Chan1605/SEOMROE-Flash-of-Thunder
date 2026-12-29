@@ -220,7 +220,7 @@ public class PlayerSfx : MonoBehaviour
 
         // 핵심: 판정 시작(실제 시간) - 정점까지 시간 → 칼이 지나가는 순간에 소리가 가장 큼. 다음 공격이 오면 예약을 덮어씀
         float speed = stats != null ? Mathf.Max(0.1f, stats.AttackSpeed) : 1f;
-        float hitAt = attack.HitStart * attack.Duration / speed;
+        float hitAt = attack.HitStart * attack.Duration / (speed * Mathf.Max(0.1f, attack.StrikePace)) + (combat != null ? combat.LeadTime : 0f);
         pendingSwing = attack;
         pendingHeavy = input == AttackInput.Heavy;
         pendingTimer = Mathf.Max(0f, hitAt - airSwingLead);

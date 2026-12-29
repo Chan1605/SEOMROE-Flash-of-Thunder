@@ -1,0 +1,70 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+// 오른쪽 위: 지닌 뇌철 · 징표와 맡은 의뢰 (산문 숲 · 마을). 재료가 늘면 숫자가 잠깐 커짐
+public class ProgressHud : MonoBehaviour
+{
+    const float X = 1430f, W = 450f, Top = 176f;
+    static readonly Color Muted = new Color(0.86f, 0.89f, 0.94f), Ready = new Color(1f, 0.85f, 0.42f);
+
+    Text iron, marks;
+    readonly Text[] lines = new Text[6];
+    int shownIron, shownMarks;
+    float ironPop, markPop;
+
+    public void Init(Font font)
+    {
+        Canvas canvas = UIKit.CreateCanvas(transform, "ProgressCanvas", 25);
+        iron = Material(canvas.transform, font, IronDrop.IronColor, X + 210f);
+        marks = Material(canvas.transform, font, IronDrop.MarkColor, X + 350f);
+        for (int i = 0; i < lines.Length; i++) lines[i] = Label(canvas.transform, font, 21, X, Top + 40f + i * 30f, W, TextAnchor.MiddleRight);
+        shownIron = Progress.Iron;
+        shownMarks = Progress.Marks;
+        Progress.Changed += Refresh;
+        Refresh();
+    }
+
+    void OnDestroy() => Progress.Changed -= Refresh;
+
+    static Text Material(Transform root, Font font, Color color, float x)
+    {
+        UIKit.Diamond(root, x + 12f, Top, 15f, color);
+        return Label(root, font, 26, x + 32f, Top, 90f, TextAnchor.MiddleLeft);
+    }
+
+    static Text Label(Transform root, Font font, int size, float x, float y, float w, TextAnchor anchor)
+    {
+        Text t = UIKit.Text(root, "", font, size, Color.white, anchor);
+        t.raycastTarget = false;
+        UIKit.Place(t.rectTransform, x, y, w, size + 10f);
+        t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1.5f, -1.5f);
+        return t;
+    }
+
+    void Refresh()
+    {
+        if (Progress.Iron > shownIron) ironPop = 1f;
+        if (Progress.Marks > shownMarks) markPop = 1f;
+        shownIron = Progress.Iron;
+        shownMarks = Progress.Marks;
+        iron.text = shownIron.ToString();
+        marks.text = shownMarks.ToString();
+        int n = 0;
+        foreach (Quests.Def d in Quests.All)
+        {
+            QuestState s = Quests.State(d.id);
+            if (s != QuestState.Taken && s != QuestState.Ready || n >= lines.Length) continue;
+            lines[n].text = s == QuestState.Ready ? $"{d.title}  ·  마을에 보고" : Quests.Goal(d);
+            lines[n++].color = s == QuestState.Ready ? Ready : Muted;
+        }
+        for (; n < lines.Length; n++) lines[n].text = "";
+    }
+
+    void LateUpdate()
+    {
+        ironPop = Mathf.MoveTowards(ironPop, 0f, Time.unscaledDeltaTime * 3f);
+        markPop = Mathf.MoveTowards(markPop, 0f, Time.unscaledDeltaTime * 1.5f);
+        iron.transform.localScale = Vector3.one * (1f + 0.35f * ironPop);
+        marks.transform.localScale = Vector3.one * (1f + 0.6f * markPop);
+    }
+}

@@ -15,6 +15,7 @@ public struct DamageInfo
     public bool KnockDown; // 맞은 쪽을 넘어뜨림 (돌격병 내려베기 → 플레이어 넉다운·기상)
     public float Launch; // 0보다 크면 이 높이(m)로 띄움 (띄우기)
     public bool Slam;    // 내려찍기: 떠 있으면 바닥으로 내리꽂고, 서 있으면 넘어뜨림
+    public bool Lightning; // 벼락 · 뇌석: 강우의 철벽을 깸, 벼락맞이 도포로 줄임
     public AttackWeight Weight;
     public Vector3 HitPoint;
     public Vector3 Direction;

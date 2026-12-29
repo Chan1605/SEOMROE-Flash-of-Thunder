@@ -15,6 +15,14 @@ public class PlayerDodge : MonoBehaviour
         Animator.StringToHash("Dodge_L"), Animator.StringToHash("Dodge_R")
     };
 
+    // 이어서 두 번째로 피하면 구르기 (PlayerMotionSetup). 거리 · 무적은 첫 회피와 같음
+    static readonly int[] RollHashes =
+    {
+        Animator.StringToHash("Roll_F"), Animator.StringToHash("Roll_B"),
+        Animator.StringToHash("Roll_L"), Animator.StringToHash("Roll_R")
+    };
+    const float RollStart = 0.2f; // 클립 앞의 웅크리는 부분은 건너뜀
+
     [SerializeField] InputActionReference dodgeAction;
 
     [SerializeField] Animator animator;
@@ -197,7 +205,8 @@ public class PlayerDodge : MonoBehaviour
             clipIndex = DirectionIndex(transform.InverseTransformDirection(direction));
         }
 
-        animator.CrossFadeInFixedTime(DodgeHashes[clipIndex], crossFade, 0, clipStartOffset);
+        bool roll = chainCount >= 1 && animator.HasState(0, RollHashes[clipIndex]);
+        animator.CrossFadeInFixedTime(roll ? RollHashes[clipIndex] : DodgeHashes[clipIndex], roll ? 0.08f : crossFade, 0, roll ? RollStart : clipStartOffset);
 
         dodging = true;
         timer = 0f;

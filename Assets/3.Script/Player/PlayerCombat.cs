@@ -29,7 +29,8 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
     [SerializeField] float attackCrossFade = 0.08f;
     [SerializeField] float swingStartCrossFade = 0.03f; // 판정이 크로스페이드 안에서 시작되는 공격은 짧게 섞음 (직전 자세와 섞여 칼이 덜 나가는 것 방지)
     [SerializeField] float returnCrossFade = 0.2f;
-    [SerializeField] float moveCancelCrossFade = 0.12f;
+    const float MoveCancelFade = 0.17f; // 낮은 자세에서 달리기로 튀지 않게
+    const float LeadPace = 0.12f;       // 자세가 맞지 않는 연결: 첫 자세로 옮겨 가는 동안 거의 멈춰 둠
     [SerializeField] float idleInputBuffer = 0.2f;
     [FormerlySerializedAs("rootMotionWeight")]
     [SerializeField] float stepWeight = 1f;
@@ -53,7 +54,16 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
     int chargeLevel;             // 0 = 일반 공격
     bool deflected;              // 이번 타가 방패에 막힘 → 다음 타로 이어지지 않음
     string route = "";
+    bool paced;     // AttackData의 흐름(Pace)을 따르는지
+    float leadLeft; // 첫 자세로 옮겨 가는 남은 시간
 
+    // 칼이 박히는 느낌: 맞는 순간 몸짓이 잠깐 걸렸다가 다시 밀고 나감 (한 번 휘두를 때 한 번)
+    const float BitePace = 0.3f;
+    float biteLeft;
+    bool bitten;
+
+    public float LeadTime => leadLeft; // 휘두르는 소리 예약용 (PlayerSfx)
+    public bool StrikeDone => current != null && elapsed / current.Duration > current.HitEnd; // 베기가 끝나고 거두는 중
     public bool IsAttacking => current != null;
     public bool CurrentIsBranch { get; private set; } // 콤보 분기로 이어진 공격인지 (간파 판정용)
     public AttackData CurrentAttack => current;
@@ -100,6 +110,11 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
     void OnWeaponHit(IDamageable target, DamageInfo info, HitResult result)
     {
         if (result == HitResult.Blocked && current != null && current.Weight == AttackWeight.Light) deflected = true;
+        if (result == HitResult.Hit && paced && !bitten && swingActive)
+        {
+            bitten = true;
+            biteLeft = current.Bite;
+        }
     }
 
 
@@ -115,6 +130,7 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
         StartAttack(attack, true);
         damageMultiplier = multiplier;
         chargeLevel = level;
+        if (level == 0) paced = false; // 뇌신참은 자기 박자로 재생
     }
 
     // 버퍼는 마지막 입력 하나만 기억: □ 누르고 바로 △ 누르면 △가 우선
@@ -142,13 +158,18 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
         }
 
         // 공속 배율만큼 공격 시간이 빨리 흐름. 애니메이션은 같은 배율의 AttackSpeed 파라미터로 맞춤
-        elapsed += Time.deltaTime * AttackSpeed;
+        float pace = leadLeft > 0f ? LeadPace : paced ? current.Pace(elapsed / current.Duration) : 1f;
+        if (biteLeft > 0f) pace *= BitePace;
+        biteLeft -= Time.deltaTime;
+        leadLeft -= Time.deltaTime;
+        if (stats != null) stats.MotionPace = pace;
+        elapsed += Time.deltaTime * AttackSpeed * pace;
         float t = elapsed / current.Duration;
 
         ApplyStep(t);
 
         // 판정 구간 진입/이탈 시에만 히트박스를 켜고 끔
-        bool inHitWindow = t >= current.HitStart && t <= current.HitEnd;
+        bool inHitWindow = t >= current.HitStart && t <= current.HitEnd && leadLeft <= 0f;
         if (inHitWindow && !swingActive) BeginSwing(current);
         else if (!inHitWindow && swingActive) EndSwing();
 
@@ -156,13 +177,14 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
 
         // inputOpen 이후 눌린 입력만 인정하고, 그 입력에 연결된 다음 공격이 있으면 comboTransition에 분기
         bool buffered = lastPressTime >= attackStartTime + current.InputOpen * current.Duration / AttackSpeed; // 실제 시간으로 환산
-        if (buffered && !deflected && t >= current.ComboTransition)
+        if (buffered && !deflected && t >= current.ChainAt(lastPressInput))
         {
             AttackData next = NextAttack(current, lastPressInput); // 분기가 없으면 heavyFallback
             if (next != null)
             {
-                if (next != current.GetNext(lastPressInput)) fallbackUsed = true; // 대체 △는 콤보당 한 번 (△ 무한 반복 방지)
-                StartAttack(next, false);
+                bool linked = next == current.GetNext(lastPressInput);
+                if (!linked) fallbackUsed = true; // 대체 △는 콤보당 한 번 (△ 무한 반복 방지)
+                StartAttack(next, false, linked ? current.BlendInto(lastPressInput) : 0f);
                 return;
             }
         }
@@ -170,14 +192,14 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
         // 판정이 끝난 뒤에는 이동 입력이 들어오는 즉시 공격을 끊고 이동으로 넘어감
         if (t >= current.MoveCancelStart && HasMoveInput())
         {
-            EndCombo(moveCancelCrossFade);
+            EndCombo(MoveCancelFade);
             return;
         }
 
         if (t >= current.RecoveryEnd) EndCombo(returnCrossFade);
     }
 
-    void StartAttack(AttackData attack, bool isStarter)
+    void StartAttack(AttackData attack, bool isStarter, float lead = 0f)
     {
         if (swingActive) EndSwing();
 
@@ -188,6 +210,11 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
         damageMultiplier = 1f;
         chargeLevel = 0;
         deflected = false;
+        paced = true;
+        bitten = false;
+        biteLeft = 0f;
+        leadLeft = lead;
+        if (stats != null) stats.MotionPace = lead > 0f ? LeadPace : attack.StrikePace;
         elapsed = 0f;
         stepTraveled = 0f;
         attackStartTime = Time.time;
@@ -225,6 +252,7 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
 
         // 휘두르기가 클립 첫머리에 있으면(hitStart가 크로스페이드보다 이름) 짧게 섞어 칼 궤적을 살림
         float fade = attack.HitStart * attack.Duration / AttackSpeed < attackCrossFade ? swingStartCrossFade : attackCrossFade;
+        if (lead > 0f) fade = lead;
         animator.CrossFadeInFixedTime(attack.StateHash, fade, 0, 0f);
 
         swingFxActive = true;
@@ -243,6 +271,7 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
         if (swingActive) EndSwing();
         FinishSwingFx();
         current = null;
+        if (stats != null) stats.MotionPace = 1f;
         lastPressTime = float.NegativeInfinity;
     }
 
@@ -251,6 +280,7 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
         if (swingActive) EndSwing();
         FinishSwingFx();
         current = null;
+        if (stats != null) stats.MotionPace = 1f;
         if (locomotion != null) locomotion.MovementLocked = false;
         if (!IsGrounded() && locomotion != null) locomotion.EnterFall(crossFade); // 공중에서 끝나면 낙하 모션
         else animator.CrossFadeInFixedTime(LocomotionHash, crossFade, 0, 0f);
@@ -288,16 +318,14 @@ public partial class PlayerCombat : MonoBehaviour // 공중 콤보 삭제 (띄�
 
     bool HasMoveInput() => locomotion != null && locomotion.GetInputDirection().sqrMagnitude > 0.0001f;
 
-    // 공격 초반(0 ~ stepEnd)에만 정면으로 내딛음, ease-out이라 처음에 빠르고 끝에서 멈추듯 감속
+    // 정면으로 내딛음. 클립에서 몸이 나아가는 박자(StepProgress)를 따라 발과 몸이 따로 놀지 않게
     // 루트 모션 대신 코드로 처리 → Humanoid 몸 높이(bodyPosition)를 건드리지 않음
     void ApplyStep(float t)
     {
         if (controller == null || !controller.enabled) return;
         if (current.StepEnd <= 0f || stepTotal <= 0f) return;
 
-        float p = Mathf.Clamp01(t / current.StepEnd);
-        float eased = 1f - (1f - p) * (1f - p);
-        float target = stepTotal * eased;
+        float target = stepTotal * current.StepProgress(t);
 
         float delta = target - stepTraveled;
         if (delta <= 0f) return;

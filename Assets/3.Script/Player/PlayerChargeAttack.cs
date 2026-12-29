@@ -253,7 +253,7 @@ public class PlayerChargeAttack : MonoBehaviour
 
     bool InCombat()
     {
-        if (ZoneArena.Fighting != null) return true;
+        if (ZoneArena.Fighting != null || EnemyPack.InCombat) return true;
         float range2 = gatherRange * gatherRange;
         foreach (EnemySwordsman e in EnemySwordsman.Alive)
             if (e != null && e.CanBeTargeted && (e.transform.position - transform.position).sqrMagnitude <= range2) return true;

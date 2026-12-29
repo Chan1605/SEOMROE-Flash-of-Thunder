@@ -52,7 +52,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     bool grabbed; // 보스에게 잡힘: 모든 입력·피격을 막고 보스가 놓을 때까지 짝 모션
 
     public float Health => health;
-    public float MaxHealth => maxHealth;
+    public float MaxHealth => maxHealth + Gear.Health; // [변경] 연습장 장비 포함 (본편은 0)
     public bool IsStunned => stunTimer > 0f || grabbed || (execution != null && execution.IsActive) || ActionLocked; // 회피·패링·차지·각성이 이 값으로 막힘 // 잡힘 포함
     // 궁극기 연출 중: 회피 · 패링 · 차지 · 각성 · Q · 처형을 모두 막음
     // [변경] 뇌신참을 모으는 동안도 포함 (직접 켜고 끄지 않고 상태를 그대로 읽음 → 다른 연출의 잠금을 풀어 버리지 않게)
@@ -86,7 +86,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (charge == null) charge = GetComponent<PlayerChargeAttack>();
         enchant = GetComponent<PlayerEnchant>();
         if (followCamera == null) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
-        health = maxHealth;
+        health = MaxHealth;
     }
 
     // 처형이 시작되면 맞고 있던 경직을 지움 (경직이 끝나며 로코모션으로 되돌리는 것 방지)
@@ -151,7 +151,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (dodge != null && dodge.IsDodging) dodge.Interrupt();
         if (DevCheats.GodMode) return HitResult.Ignored; // 개발자 무적 (패링 · 역뢰 · 회피 판정 뒤라 그 연출은 그대로)
 
-        TakeDamage(info.Damage); // 가드 깎임 피해와 공용
+        TakeDamage(info.Damage * (info.Lightning ? Gear.LightningTaken : 1f)); // 가드 깎임 피해와 공용 · 벼락맞이 도포
 
         if (combat != null)
         {
@@ -295,13 +295,14 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     void TakeDamage(float amount)
     {
+        amount *= Gear.DamageTaken;
         health -= amount;
-        Debug.Log($"[Player] 피해 {amount:0.#} (체력 {Mathf.Max(health, 0f):0.#}/{maxHealth})");
+        Debug.Log($"[Player] 피해 {amount:0.#} (체력 {Mathf.Max(health, 0f):0.#}/{MaxHealth})");
 
         if (health <= 0f && Died == null)
         {
             Debug.Log("[Player] 사망 → 테스트용으로 체력 회복");
-            health = maxHealth;
+            health = MaxHealth;
         }
     }
 
@@ -344,20 +345,26 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public void AddMaxHealth(float amount)
     {
         maxHealth += amount;
-        if (!dead) health = Mathf.Clamp(health + amount, 1f, maxHealth); // 스킬 초기화로 줄어들 때 죽지 않게
+        MaxHealthMoved(amount);
+    }
+
+    // 최대 체력이 바뀐 만큼 지금 체력도 옮김 (장비를 갈아입을 때는 PlayerGear가 부름)
+    public void MaxHealthMoved(float amount)
+    {
+        if (!dead) health = Mathf.Clamp(health + amount, 1f, MaxHealth); // 스킬 초기화로 줄어들 때 죽지 않게
     }
 
     // 화톳불 휴식: 살아 있으면 체력을 가득
     public void HealFull()
     {
         if (dead) return;
-        health = maxHealth;
+        health = MaxHealth;
     }
 
     // [변경] 부적 대신 고르는 회복
     public void Heal(float amount)
     {
-        if (!dead) health = Mathf.Min(maxHealth, health + amount);
+        if (!dead) health = Mathf.Min(MaxHealth, health + amount);
     }
 
     public void Revive(float invulnerable = 1.5f)
@@ -366,7 +373,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         knockedDown = false;
         grabbed = false;
         animator.speed = 1f;
-        health = maxHealth;
+        health = MaxHealth;
         stunTimer = 0f;
         invulnerableTimer = invulnerable;
 

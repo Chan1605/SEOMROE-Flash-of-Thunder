@@ -11,6 +11,11 @@ public class Shrine : MonoBehaviour
     [SerializeField] float flickerSpeed = 7f;
     [SerializeField] bool logRest;
 
+    public static event System.Action<Shrine> Rested; // 지역(RegionDirector): 되살아날 자리 기억 · 적 되살리기
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetOnPlay() => Rested = null;
+
     // 한눈에 휴식처로 보이게: 위로 오르는 불티 · 바닥의 따뜻한 빛 고리 (실행 중에 만듦) // 머리 위 이름 표시 제거
     static readonly Color Warm = new Color(1f, 0.62f, 0.28f);
 
@@ -53,7 +58,7 @@ public class Shrine : MonoBehaviour
         Vector3 d = player.position - transform.position;
         d.y = 0f;
         bool close = d.sqrMagnitude <= interactRange * interactRange && (health == null || !health.IsDead);
-        bool fighting = ZoneArena.Fighting != null; // 전투 중(시련 포함)엔 쉴 수 없음
+        bool fighting = ZoneArena.Fighting != null || EnemyPack.InCombat; // 전투 중(시련 포함)엔 쉴 수 없음
         bool near = close && !fighting;
         if (near != inRange)
         {
@@ -74,6 +79,7 @@ public class Shrine : MonoBehaviour
 
         // 핵심: 휴식 = 체력 회복 → 스킬트리
         if (health != null) health.HealFull();
+        Rested?.Invoke(this);
         menu.Open();
         StartCoroutine(SaveWhenClosed()); // [변경] 스킬트리를 닫으면 자동 저장
         if (logRest) Debug.Log($"[Shrine] {name}에서 휴식");

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // 처형으로 빼앗을 수 있는 기술
-public enum StolenArt { None, Charge, Wave, Guard }
+public enum StolenArt { None, Charge, Wave, Guard, Arrow, Blink, Storm } // 저장 순서: 뒤에만 추가
 
 // 기술 강탈 (PlayerSteal): 이 적에게서 빼앗을 기술 + 검기를 날리는 정예
 //  정예 프리팹의 waverFrom에 보스 프리팹을 넣어 두면 보스의 검기 수치를 빌려 씀 (비어 있으면 아무것도 하지 않음)
@@ -16,7 +16,8 @@ public partial class EnemySwordsman
     EnemyData waverSource; // 검기 수치를 빌려 온 보스 데이터
     float waverReadyTime;
 
-    public StolenArt Art => waverSource != null ? StolenArt.Wave : IsCharger ? StolenArt.Charge : IsGuardian ? StolenArt.Guard : StolenArt.None;
+    public StolenArt Art => waverSource != null ? StolenArt.Wave : IsCharger ? StolenArt.Charge : IsGuardian ? StolenArt.Guard
+        : IsArcher ? StolenArt.Arrow : IsShade ? StolenArt.Blink : IsShaman ? StolenArt.Storm : StolenArt.None;
     EnemyData WaveData => waverSource != null ? waverSource : data;
 
     public float HealthScale => healthScale; // 구역 · 시련 체력 배율 (빼앗은 기술의 세기를 맞추는 데 씀)

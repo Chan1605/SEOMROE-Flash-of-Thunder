@@ -137,7 +137,15 @@ public static class VillageSceneSetup
     {
         Transform gate = zone.transform.Find("Generated/" + gateName);
         Vector3 gatePos = gate != null ? gate.position : theme.origin + dir * theme.wallRadius;
+        Transform barrier = gate != null ? gate.Find("Barrier") : null;
+        PortalAt(parent, terrain, gatePos, dir, barrier != null ? barrier.gameObject : null, name, scene, label, unlock, guide, font, nav, altScene, altName);
+    }
 
+    // 문 자리를 직접 정하는 경우 (VillageTownSetup: 산문 숲)
+    internal static void PortalAt(Transform parent, Terrain terrain, Vector3 gatePos, Vector3 dir, GameObject barrier,
+        string name, string scene, string label, VillagePortal.When unlock, VillagePortal.When guide, Font font, ScriptableObject nav,
+        string altScene = "", string altName = "")
+    {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.transform.SetPositionAndRotation(Ground(terrain, gatePos - dir * 1.2f), Quaternion.LookRotation(dir, Vector3.up));
@@ -160,8 +168,7 @@ public static class VillageSceneSetup
         p.FindProperty("displayName").stringValue = label;
         p.FindProperty("unlock").enumValueIndex = (int)unlock;
         p.FindProperty("guide").enumValueIndex = (int)guide;
-        Transform barrier = gate != null ? gate.Find("Barrier") : null;
-        p.FindProperty("barrier").objectReferenceValue = barrier != null ? barrier.gameObject : null;
+        p.FindProperty("barrier").objectReferenceValue = barrier;
         p.FindProperty("beacon").objectReferenceValue = beacon;
         p.FindProperty("font").objectReferenceValue = font;
         p.FindProperty("altScene").stringValue = altScene; // [변경]

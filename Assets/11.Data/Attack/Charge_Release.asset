@@ -18,6 +18,7 @@ MonoBehaviour:
   postureDamage: 15
   parryable: 1
   weight: 1
+  knockDown: 0
   hitStart: 0.09510791
   hitEnd: 0.18107913
   inputOpen: 0.09510791
@@ -28,3 +29,18 @@ MonoBehaviour:
   stepEnd: 0.35
   nextLight: {fileID: 0}
   nextHeavy: {fileID: 0}
+  lightChain: 0
+  heavyChain: 0
+  lightBlend: 0
+  heavyBlend: 0
+  strikePace: 1
+  settlePace: 1
+  holdPace: 1
+  recoverPace: 1
+  bite: 0.085
+  stepCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4

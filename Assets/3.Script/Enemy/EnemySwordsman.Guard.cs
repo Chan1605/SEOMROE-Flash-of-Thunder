@@ -24,7 +24,7 @@ public partial class EnemySwordsman
     public float GuardRatio => IsGuardian ? guardCurrent / (float)Mathf.Max(1, data.GuardPoints) : 0f;
     bool GuardReady => IsGuardian && guardCurrent > 0;
     bool IsGuarding => GuardReady && (state == State.Idle || state == State.Chase);
-    int MoveStateHash => GuardReady ? GuardMoveHash : LocomotionHash;
+    int MoveStateHash => GuardReady || WallUp ? GuardMoveHash : LocomotionHash;
 
     void InitGuard()
     {

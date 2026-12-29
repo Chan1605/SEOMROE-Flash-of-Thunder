@@ -19,7 +19,7 @@ public class BossReward : MonoBehaviour
 
     static void OnKilled(EnemySwordsman e)
     {
-        if (e == null || !e.IsBoss || e.IsTrainer || FindAnyObjectByType<TrainingMode>() != null) return;
+        if (e == null || !e.IsBoss || e.IsTrainer || RegionDirector.Instance != null || FindAnyObjectByType<TrainingMode>() != null) return; // 탐색 지역의 보스는 RegionDirector가 보상
 
         bool first = !RunState.HasFlag(ClearedFlag);
         int points = first ? FirstPoints : RepeatPoints;

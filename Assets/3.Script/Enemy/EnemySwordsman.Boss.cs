@@ -72,6 +72,12 @@ public partial class EnemySwordsman
         ActiveBoss = this;
     }
     float executionDamage;
+
+    // 싸움이 풀리면(지역 강적이 제자리로 돌아감) 체력 막대를 내림
+    public void LeaveBossBar()
+    {
+        if (ActiveBoss == this) ActiveBoss = null;
+    }
     bool SurvivesExecution => IsBoss || executionDamage > 0f;
 
     DamageInfo SoftenExecution(DamageInfo info)
@@ -95,9 +101,9 @@ public partial class EnemySwordsman
         levelScale = 1f;
         PlayerStats stats = player != null ? player.GetComponent<PlayerStats>() : null;
         if (stats == null || data.BossLevelScaling <= 0f) return;
-        levelScale = Mathf.Pow(Mathf.Max(1f, stats.AttackPower), data.BossLevelScaling);
+        levelScale = Mathf.Pow(Mathf.Max(1f, stats.BasePower), data.BossLevelScaling);
         healthScale *= levelScale;
-        Log($"레벨 보정 · 공격력 {stats.AttackPower:P0} → 체력 · 체간 ×{levelScale:0.00}");
+        Log($"레벨 보정 · 공격력 {stats.BasePower:P0} → 체력 · 체간 ×{levelScale:0.00}");
     }
     public bool IsPostureBroken => postureBroken;
     public bool IsPhase2 => phase2;
@@ -131,6 +137,7 @@ public partial class EnemySwordsman
         grabReadyTime = leapReadyTime = waveReadyTime = 0f;
         ReleaseGrabbedPlayer();
         DestroyTelegraph();
+        ResetWall();
         InitBossAI(); // 개편 상태(간파 쿨타임 · 패링 적응 · 위험 공격) 초기화
         ResetBossSkills(); // 새 패턴 쿨타임 · 2페이즈 분위기 되돌림 (연습장 재시작)
     }
@@ -138,10 +145,12 @@ public partial class EnemySwordsman
     void OnDisable()
     {
         TokensOnDisable();
+        BreakLinks(false); // 주술사가 멀어져 꺼질 때
         if (ActiveBoss == this) ActiveBoss = null; // 중간보스도 정리
         if (!IsBoss) return;
         ReleaseGrabbedPlayer();
         DestroyTelegraph();
+        ResetWall();
         BossSkillsOnDisable(); // 낙뢰 원 · 분위기 · 연출 카메라 정리
     }
 
@@ -149,6 +158,7 @@ public partial class EnemySwordsman
     void UpdateBoss(float dt)
     {
         if (!IsBoss) return;
+        UpdateWall();
         UpdateRadialWaves(); // 팔방 검기 두 번째 고리
         if (postureBroken && state != State.Stun && state != State.Executed)
         {
@@ -199,6 +209,7 @@ public partial class EnemySwordsman
             StartRoar();
             return true;
         }
+        if (TryStormCall()) return true;
         if (localTime < attackReadyTime || dist <= data.AttackRange + 1f) return false;
 
         bool canLeap = data.LeapAttack != null && localTime >= leapReadyTime && dist >= data.LeapMinDistance && dist <= data.LeapMaxDistance;
@@ -659,6 +670,7 @@ public partial class EnemySwordsman
     HitResult BossReceiveDamage(DamageInfo info)
     {
         if (reviving || state == State.BossIntro || awaitingIntro) return HitResult.Ignored; // 부활 · 등장 연출 중 · 등장 전엔 무적
+        if (WallBlocks(ref info)) return HitResult.Blocked; // 강우의 철벽
         if (TryDeflectSkill(info)) return HitResult.Blocked; // 섬뢰일도를 쿨타임마다 튕겨내고 반격
         float max = data.MaxHealth * healthScale;
         float damage = info.Damage;
@@ -666,7 +678,7 @@ public partial class EnemySwordsman
         else
         {
             if (info.InstantKill) damage = max * data.InstantKillDamageRatio;
-            if (!info.FinalDamage) damage *= postureBroken ? data.BrokenDamageScale : data.NormalDamageScale; // 평소엔 조금, 그로기(체간 붕괴) 때 몰아서
+            if (!info.FinalDamage) damage *= postureBroken ? data.BrokenDamageScale : wallStunned ? 1f : data.NormalDamageScale; // 평소엔 조금, 그로기(체간 붕괴) 때 몰아서
         }
 
         DamageInfo shown = info;
@@ -696,9 +708,10 @@ public partial class EnemySwordsman
     {
         Vector3 dir = Flat(transform.position - parrier.transform.position).normalized;
         Flash(parryColor);
+        CrackWall(dir); // 강우의 철벽에 금
         AddPosture(data.ParryPosture, dir);
         CountParried(); // 연달아 패링당하면 다음 연타에 위험 공격
-        if (!postureBroken) EnterStun(true, dir, data.ParryStunTime);
+        if (!postureBroken && !wallStunned) EnterStun(true, dir, data.ParryStunTime); // 철벽이 깨졌으면 그 큰 휘청임 그대로
         Log($"간파당함 · 체간 {posture:0}/{MaxPosture:0}");
         return HitResult.Countered;
     }

@@ -20,6 +20,8 @@ public class LoadingScreen : MonoBehaviour
         { "Training", "연습장", "모든 기술을 마음껏 시험하는 마당" },
         { "Dungeon", "뇌운 협곡", "봉인 셋을 풀고 수문장을 쓰러뜨려라" },
         { "Village", "산문 아랫마을", "길을 떠나기 전 숨을 고르는 곳" }, // 마을
+        { ForestMap.SceneName, "산문 숲", "갈림길 너머에 무엇이 있을까" }, // 탐색 지역
+        { GorgeMap.SceneName, "뇌운 협곡", "벼락이 멎지 않는 바위 골짜기" },
     };
 
     // 팁 문구 · 아이콘 이름 (Resources/UI/Icons)

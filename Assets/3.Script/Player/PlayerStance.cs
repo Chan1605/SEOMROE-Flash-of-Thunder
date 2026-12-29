@@ -16,13 +16,27 @@ public class PlayerStance : MonoBehaviour
         Animator.StringToHash("Jump_Start"), Animator.StringToHash("Jump_Loop"), Animator.StringToHash("Jump_Land"),
         Animator.StringToHash("Double_Jump"), Animator.StringToHash("Double_Jump_F"), // 점프도 자세별 클립
         // 회피도 자세별 클립(Stance 블렌드)이라 자세를 바꾸지 않음 → 평상시 Shift 달리기가 평상시 달리기로 이어짐
-        Animator.StringToHash("Dodge_F"), Animator.StringToHash("Dodge_B"), Animator.StringToHash("Dodge_L"), Animator.StringToHash("Dodge_R")
+        Animator.StringToHash("Dodge_F"), Animator.StringToHash("Dodge_B"), Animator.StringToHash("Dodge_L"), Animator.StringToHash("Dodge_R"),
+        Animator.StringToHash("Roll_F"), Animator.StringToHash("Roll_B"), Animator.StringToHash("Roll_L"), Animator.StringToHash("Roll_R"),
+        Animator.StringToHash("Move_Stop"), Animator.StringToHash("Quick_Turn")
     };
+
+    // 상체 층(SwordArm, PlayerMotionSetup): 걷거나 겨누는 동안 팔만 칼을 뽑고 넣음
+    public const float DrawArmSpeed = 1.9f, SheatheArmSpeed = 1.25f;
+    const float DrawArmLength = 1.667f / DrawArmSpeed, SheatheArmLength = 1.333f / SheatheArmSpeed;
+    const float DrawGrab = 0.36f, SheatheIn = 0.8f; // 칼이 손에 잡히는 지점 · 칼집에 다 들어간 지점
+    static readonly int DrawArmHash = Animator.StringToHash("Draw_Arm"), SheatheArmHash = Animator.StringToHash("Sheathe_Arm");
+    enum Arm { None, Draw, Sheathe }
+    Arm arm;
+    int armLayer = -1;
+    float armTime, armWeight, calmTime, stanceBlend;
 
     [SerializeField] Animator animator;
     [SerializeField] PlayerLocomotion locomotion;
     [SerializeField] PlayerLockOn lockOn; // 락온 중에는 항상 전투 자세
     [SerializeField] float sheatheDelay = 5f;
+    [SerializeField] float movingSheatheDelay = 3.5f; // 싸움이 끝나고 이만큼 걸어다니면 걸으면서 집어넣음
+    [SerializeField] float calmRange = 14f;           // 이 안에 적이 있으면 넣지 않음
     [SerializeField] float sheatheCrossFade = 0.2f;
     [SerializeField] float returnCrossFade = 0.25f;
     [SerializeField, Range(0.5f, 1f)] float sheatheEnd = 0.92f; // 집어넣는 모션의 이 지점에서 대기 자세로 넘김
@@ -40,6 +54,8 @@ public class PlayerStance : MonoBehaviour
     bool lockedRelaxed; // 락온 중 기술 납도 → 다음 행동·이동 전까지 평상시 자세 유지 (넣은 칼을 바로 다시 뽑지 않게)
 
     public bool InCombatStance => combat;
+    // 손에 칼을 들고 있어 보여야 하는지 (SheathedSwordVisual)
+    public bool SwordInHand => arm == Arm.Draw ? armTime >= DrawGrab * DrawArmLength : combat;
     // 칼 표시(SheathedSwordVisual)용: 납도 모션 진행도 (납도 중이 아니면 -1)
     public float SheatheProgress
     {
@@ -66,7 +82,60 @@ public class PlayerStance : MonoBehaviour
     {
         if (animator == null) return;
         hasSheatheState = animator.HasState(0, SheatheHash);
+        armLayer = animator.GetLayerIndex("SwordArm");
         SetStance(!startRelaxed);
+        SnapStance();
+    }
+
+    // ===== 상체 =====
+    void StartArm(Arm kind)
+    {
+        if (armLayer < 0) return;
+        arm = kind;
+        armTime = 0f;
+        animator.CrossFadeInFixedTime(kind == Arm.Draw ? DrawArmHash : SheatheArmHash, armWeight > 0.1f ? 0.1f : 0f, armLayer, 0f);
+    }
+
+    void UpdateArm(bool acting)
+    {
+        if (armLayer < 0) return;
+        if (arm != Arm.None)
+        {
+            armTime += Time.deltaTime;
+            if (acting) arm = Arm.None; // 공격 · 피격이 몸을 가져감
+            else if (arm == Arm.Draw && armTime >= DrawArmLength * 0.8f) arm = Arm.None;
+            else if (arm == Arm.Sheathe && armTime >= SheatheArmLength * SheatheIn)
+            {
+                arm = Arm.None;
+                lastSheatheEnd = Time.time;
+                SetStance(false);
+            }
+        }
+        float want = arm != Arm.None ? 1f : 0f;
+        armWeight = Mathf.MoveTowards(armWeight, want, Time.deltaTime * (want > 0f ? 8f : acting ? 16f : 5f));
+        animator.SetLayerWeight(armLayer, armWeight);
+    }
+
+    // 자세가 한 프레임에 튀지 않게 섞음
+    void UpdateStanceBlend()
+    {
+        float want = combat ? 1f : 0f;
+        if (Mathf.Approximately(stanceBlend, want)) return;
+        stanceBlend = Mathf.MoveTowards(stanceBlend, want, Time.deltaTime / 0.18f);
+        animator.SetFloat(StanceHash, stanceBlend);
+    }
+
+    void SnapStance()
+    {
+        stanceBlend = combat ? 1f : 0f;
+        animator.SetFloat(StanceHash, stanceBlend);
+    }
+
+    bool EnemyNear()
+    {
+        foreach (EnemySwordsman e in EnemySwordsman.Alive)
+            if (e != null && e.IsAlive && (e.transform.position - transform.position).sqrMagnitude < calmRange * calmRange) return true;
+        return false;
     }
 
     void Update()
@@ -77,9 +146,13 @@ public class PlayerStance : MonoBehaviour
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
         int current = info.shortNameHash;
         int next = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0).shortNameHash : 0;
+        bool acting = next != 0 ? IsAction(next) : IsAction(current);
+        UpdateArm(acting || sheathing);
+        UpdateStanceBlend();
 
         if (sheathing)
         {
+            calmTime = 0f;
             UpdateSheathe(info, current, next);
             if (sheathing) return;
         }
@@ -94,14 +167,21 @@ public class PlayerStance : MonoBehaviour
         if (lockedRelaxed && (IsAction(current) || IsAction(next) || moveInput || lockOn == null || !lockOn.IsLocked)) lockedRelaxed = false;
         if (IsAction(current) || IsAction(next) || (lockOn != null && lockOn.IsLocked && !lockedRelaxed))
         {
+            bool drawing = !combat && !acting && armLayer >= 0; // 겨누기만 했으면 걸으면서 뽑음 (공격은 칼을 든 채 바로)
             SetStance(true);
-            idleTimer = 0f;
+            if (drawing) StartArm(Arm.Draw);
+            else if (arm == Arm.Sheathe) arm = Arm.None;
+            idleTimer = calmTime = 0f;
             return;
         }
 
         bool standing = current == LocomotionHash && next == 0 && (locomotion == null || locomotion.CurrentSpeed < 0.1f);
-        bool hold = stayDrawnInZoneFight && ZoneArena.Fighting != null;
-        if (!combat || !standing || hold || AnyInput())
+        bool hold = stayDrawnInZoneFight && (ZoneArena.Fighting != null || EnemyPack.InCombat);
+        bool walking = current == LocomotionHash && locomotion != null && locomotion.CurrentSpeed > 0.5f;
+        calmTime = combat && !hold ? calmTime + Time.deltaTime : 0f;
+        if (arm == Arm.Sheathe && hold) arm = Arm.None;
+        if (armLayer >= 0 && arm == Arm.None && combat && walking && calmTime >= movingSheatheDelay && !EnemyNear()) StartArm(Arm.Sheathe);
+        if (!combat || !standing || hold || arm != Arm.None || AnyInput())
         {
             idleTimer = 0f;
             return;
@@ -169,7 +249,8 @@ public class PlayerStance : MonoBehaviour
         {
             sheathing = false;
             lastSheatheEnd = Time.time;
-            SetStance(false); // 납도가 끝난 시점에 평상시 자세로 (로코모션으로 돌아가면 평상시 대기·걷기)
+            SetStance(false);
+            SnapStance(); // 납도가 끝난 시점에 평상시 자세로 (로코모션으로 돌아가면 평상시 대기·걷기)
             if (logStance) Debug.Log($"[Stance] 납도 {(moving ? "이동으로 끊김" : "완료")} ({info.normalizedTime:0.00})");
             animator.CrossFadeInFixedTime(LocomotionHash, moving ? 0.15f : returnCrossFade, 0, 0f);
         }
@@ -186,9 +267,8 @@ public class PlayerStance : MonoBehaviour
 
     void SetStance(bool toCombat)
     {
-        if (combat == toCombat && animator.GetFloat(StanceHash) == (toCombat ? 1f : 0f)) return;
-        combat = toCombat;
-        animator.SetFloat(StanceHash, toCombat ? 1f : 0f);
+        if (combat == toCombat) return;
+        combat = toCombat; // Stance 값은 UpdateStanceBlend가 짧게 섞음
         if (logStance) Debug.Log($"[Stance] {(toCombat ? "전투" : "평상시")} 자세");
     }
 

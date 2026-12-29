@@ -139,18 +139,20 @@ public static class Charms
     public static bool Has(CharmId id)
     {
         Def def = Get(id);
-        return def != null && InSlot(def.slot) == id;
+        return def != null && InSlot(def.slot) == id || Gear.Grants(id); // [변경] 연습장 장비가 빌려 쓰는 효과
     }
 
     // 끼고 있으면 1~3, 아니면 0
     public static int Level(CharmId id)
     {
         Def def = Get(id);
-        return def != null && InSlot(def.slot) == id ? SlotLevel(def.slot) : 0;
+        int level = def != null && InSlot(def.slot) == id ? SlotLevel(def.slot) : 0;
+        return Mathf.Max(level, Gear.GrantedLevel(id));
     }
 
     public static bool HasDuo(DuoId id)
     {
+        if (Gear.GrantsDuo(id)) return true;
         Duo duo = Array.Find(Duos, d => d.id == id);
         return duo != null && Has(duo.a) && Has(duo.b);
     }

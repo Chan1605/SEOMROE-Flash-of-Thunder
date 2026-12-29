@@ -171,7 +171,7 @@ public class ParryFx : MonoBehaviour
     // 색 묶음을 넘겨 패링=붉은색, 간파=청백
     void OnParryClashed(GameObject enemy, Vector3 point)
     {
-        if (enemy != null && enemy.GetComponent<BossSwordWave>() != null) // [변경] 보스 검기 패링은 역뢰(간파) 소리 · 연출로
+        if (enemy != null && (enemy.GetComponent<BossSwordWave>() != null || enemy.GetComponent<FoeArrow>() != null)) // [변경] 보스 검기 패링은 역뢰(간파) 소리 · 연출로
         {
             OnKanpaClashed(enemy, point);
             return;

@@ -40,6 +40,7 @@ public class PlayerStats : MonoBehaviour
     [SerializeField] bool logStats = true;
 
     // 장비·보상 등 레벨 외 추가분
+    // [변경] 연습장 장비(Gear)는 저장되는 보너스에 섞지 않고 읽을 때만 더함
     float bonusPower, bonusSpeed, bonusCritChance, bonusCritDamage;
     int xp;
     bool hasSpeedParam;
@@ -55,7 +56,8 @@ public class PlayerStats : MonoBehaviour
     public Vector4 Bonus => new Vector4(bonusPower, bonusSpeed, bonusCritChance, bonusCritDamage); // 씬 이동 때 RunState가 저장
     public int XpToNext => level >= maxLevel ? 0 : xpBase + xpStep * (level - 1);
     public bool UsesXp => useXp;
-    public float AttackPower => attackPower + powerPerLevel * (level - 1) + bonusPower;
+    public float AttackPower => BasePower + Gear.Power;
+    public float BasePower => attackPower + powerPerLevel * (level - 1) + bonusPower; // 장비를 뺀 값 (보스 보정 · 빼앗은 기술의 세기 기준 → 좋은 검을 들어도 적이 같이 세지지 않게)
     public float AttackSpeed => Mathf.Min(maxAttackSpeed, attackSpeed + speedPerLevel * (level - 1) + bonusSpeed) * speedMultiplier; // [변경] 일시 배율
 
     // [변경] 잠깐 걸리는 공속 배율 (R · 뇌신 강림). 바꾸면 애니메이션 속도도 바로 맞춤
@@ -69,8 +71,20 @@ public class PlayerStats : MonoBehaviour
             ApplySpeed();
         }
     }
-    public float CritChance => Mathf.Clamp01(critChance + critChancePerLevel * (level - 1) + bonusCritChance);
-    public float CritDamage => critDamage + critDamagePerLevel * (level - 1) + bonusCritDamage;
+    // 공격 한 번 안에서의 빠르기 (PlayerCombat). 모션에만 곱하고 공속 수치에는 넣지 않음
+    float motionPace = 1f;
+    public float MotionPace
+    {
+        get => motionPace;
+        set
+        {
+            if (Mathf.Approximately(motionPace, value)) return;
+            motionPace = value;
+            ApplySpeed();
+        }
+    }
+    public float CritChance => Mathf.Clamp01(critChance + critChancePerLevel * (level - 1) + bonusCritChance + Gear.CritChance);
+    public float CritDamage => critDamage + critDamagePerLevel * (level - 1) + bonusCritDamage + Gear.CritDamage;
 
     public event Action StatsChanged;
     public event Action<int> LeveledUp;
@@ -94,6 +108,7 @@ public class PlayerStats : MonoBehaviour
         ZoneArena.AnyWaveCleared += OnWaveCleared; 
         ZoneArena.AnyFightStarted += OnFightStarted;
         EnemySwordsman.AnyKilled += OnEnemyKilled;
+        Gear.Changed += Refresh;
         ApplySpeed();
     }
 
@@ -104,6 +119,7 @@ public class PlayerStats : MonoBehaviour
         ZoneArena.AnyWaveCleared -= OnWaveCleared; 
         ZoneArena.AnyFightStarted -= OnFightStarted;
         EnemySwordsman.AnyKilled -= OnEnemyKilled;
+        Gear.Changed -= Refresh;
     }
 
     void OnValidate()
@@ -213,6 +229,6 @@ public class PlayerStats : MonoBehaviour
 
     void ApplySpeed()
     {
-        if (hasSpeedParam && animator != null) animator.SetFloat(AttackSpeedHash, AttackSpeed);
+        if (hasSpeedParam && animator != null) animator.SetFloat(AttackSpeedHash, AttackSpeed * motionPace);
     }
 }

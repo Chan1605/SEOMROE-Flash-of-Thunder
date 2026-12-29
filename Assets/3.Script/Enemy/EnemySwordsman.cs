@@ -8,7 +8,8 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         BossGrabWindup, BossGrab, BossLeapWindup, BossLeapAir, BossLeapLand, BossRoar, // 보스 패턴
         Airborne, Downed, // 띄워짐 · 쓰러짐 (EnemySwordsman.Air.cs)
         Evade, BossDashWindup, BossDash, BossRain, // 회피(Tactics) · 뇌광 연참 · 뇌운 낙뢰(BossSkills)
-        BossRevive, BossIntro } // 2페이즈 부활 · 첫 등장 (BossPhase)
+        BossRevive, BossIntro, // 2페이즈 부활 · 첫 등장 (BossPhase)
+        ArcherDraw, ShadeGone, ShamanCast } // 시위 당김 · 사라짐 · 주문 (Archer · Shade · Shaman)
 
     static readonly int MoveBlendHash = Animator.StringToHash("MoveBlend");
     static readonly int LocomotionHash = Animator.StringToHash("Locomotion");
@@ -81,7 +82,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     bool respawnEnabled = true; // 구역 웨이브로 나온 적은 부활하지 않음
     bool alerted;               // 감지 거리와 상관없이 플레이어를 쫓음
 
-    public bool CanBeTargeted => state != State.Dead && state != State.BossIntro && !awaitingIntro; // 포탈에서 나오기 전(숨은 보스)은 락온 대상 아님
+    public bool CanBeTargeted => state != State.Dead && state != State.BossIntro && !awaitingIntro && !vanished; // 포탈에서 나오기 전(숨은 보스)은 락온 대상 아님
     public bool IsAlive => state != State.Dead; // 구역 클리어 판정용 — 숨은 보스 · 등장 연출 중에도 살아 있음
     public bool IsWindingUp => state == State.Windup;
     public bool IsSwinging => swingActive;
@@ -194,6 +195,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         InitBoss();
         InitTactics(player); // 플레이어 공격 시작을 듣고 회피 · 끼어들기
         InitBossSkills();    // 보스 소리 · 2페이즈 분위기
+        InitKind();          // 궁수 · 자객 · 주술사: 손에 든 물건
         HideUntilIntro();    // 첫 등장 전엔 몸을 숨겨 둠 (본편에서 서 있다가 포탈에서 또 나오던 문제)
         if (animator != null && IsGuardian) PlayMoveState(0f);
     }
@@ -211,6 +213,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         stateTime += dt;
         UpdateGuard(dt);
         UpdateBoss(dt);
+        UpdateVeil(); // 주술사가 입힌 번개 옷
 
         switch (state)
         {
@@ -237,6 +240,9 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
             case State.BossRain: UpdateBossRain(dt); break;
             case State.BossRevive: UpdateBossRevive(); break;
             case State.BossIntro: UpdateBossIntro(dt); break;
+            case State.ArcherDraw: UpdateArcherDraw(dt); break;
+            case State.ShadeGone: UpdateShadeGone(); break;
+            case State.ShamanCast: UpdateShamanCast(dt); break;
         }
 
         Move(dt);
@@ -249,6 +255,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     {
         moveSpeed = 0f;
         if (UpdateTraining(dt)) return; // 허수아비 · 묶인 수련 상대는 제자리로
+        if (UpdateRoamIdle(dt)) return; // 지역에 흩어진 무리: 거닐기 · 알아채기 · 제자리로
         if (alerted || DistanceToTarget() <= data.DetectRange) SetState(State.Chase);
     }
 
@@ -256,6 +263,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     void UpdateChase(float dt)
     {
         if (UpdateTraining(dt)) return; // 허수아비는 쫓지 않고, 수련 상대는 묶인 범위 밖이면 돌아감
+        if (UpdateRoamChase(dt)) return; // 지역에 흩어진 무리: 막힌 길을 돌아서 쫓음
         float dist = DistanceToTarget();
         if (!alerted && dist > data.DetectRange * 1.2f)
         {
@@ -265,6 +273,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
 
         FaceTarget(dt, 1f);
         if (UpdateBossChase(dist)) return; // 보스: 등장 · 체간 붕괴 · 포효 · 도약 · 검기
+        if (UpdateKindChase(dist, dt)) return; // 궁수 · 자객 · 주술사: 거리를 두고 저마다의 기술
 
         // 방패병은 막은 직후 잠깐 멈칫, 돌격병은 거리가 맞으면 돌진 예고
         if (guardPauseTimer > 0f)
@@ -290,7 +299,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
             moveSpeed = 0f;
             if (localTime >= attackReadyTime && TryTakeToken())
             {
-                if (IsGuardian) LowerGuardForAttack(); // 예고 동안은 가드를 내림 (이때 □로 끊을 수 있음)
+                if (IsGuardian || WallUp) LowerGuardForAttack(); // 예고 동안은 가드를 내림 (이때 □로 끊을 수 있음)
                 if (TryStartGrab()) return; // 보스: 일정 확률로 잡기
                 PlanFeint(); // 정예: 첫 타 지연 베기 여부를 예고 시작 때 정함 (회피 · 역뢰 판정이 같은 값을 읽음)
                 PlanPerilous(); // 보스: 이번 연타 첫 타를 위험 공격으로 할지
@@ -355,7 +364,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     void EndAttack()
     {
         if (swingActive) EndSwing();
-        bool wasCharge = currentAttack != null && currentAttack == data.ChargeAttack;
+        bool wasCharge = currentAttack != null && currentAttack == data.ChargeAttack || IsShade && !strikeLanded; // 자객은 빗나가면 빈틈
         currentAttack = null;
         ClearPerilous();
         if (TryRestartCombo()) return; // 보스 2페이즈: 곧바로 다시 몰아침
@@ -403,10 +412,12 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
 
     public HitResult ReceiveDamage(DamageInfo info)
     {
-        if (state == State.Dead) return HitResult.Ignored;
+        if (state == State.Dead || vanished) return HitResult.Ignored;
         lastHitDirection = info.Direction; // 쓰러지는 방향
+        OnRoamHit(); // 맞으면 무리 전체가 알아챔
         if (TryBlock(info)) return HitResult.Blocked; // 방패병 정면 가드 (붕괴 조건이면 가드를 깨고 피해는 그대로)
         if (IsBoss) return BossReceiveDamage(info); // 보스는 경직 없이 체간만 쌓임
+        if (VeilTakes(info)) return HitResult.Hit; // 주술사의 번개 옷: 피해가 줄고 휘청이지 않음
         info = SoftenExecution(ResistKill(info)); // 정예 · 방패병 · 돌격병은 섬뢰일도에, 수문장은 처형에도 즉사하지 않음
 
         DamageEvents.Raise(transform.position + Vector3.up * 2f, info); // 데미지 숫자
@@ -455,6 +466,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         if (swingActive) EndSwing();
         currentAttack = null;
         ClearPerilous();
+        DropVeil(); // 패링으로 휘청이면 번개 옷도 벗겨짐
         windupScale = 1f;
         lunging = false;
 
@@ -647,13 +659,28 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     {
         if (color == appliedColor) return;
         appliedColor = color;
-        foreach (Renderer r in bodyRenderers)
+        for (int i = 0; i < bodyRenderers.Length; i++)
         {
+            Renderer r = bodyRenderers[i];
             if (r == null) continue;
             r.GetPropertyBlock(block);
-            block.SetColor(BaseColorId, color);
+            block.SetColor(BaseColorId, dyes != null ? color * dyes[i] : color);
             r.SetPropertyBlock(block);
         }
+    }
+
+    // 옷 색이 따로 있는 종류(궁수 · 자객 · 주술사): 몸 색을 덮어쓰지 않고 옷 재질의 색에 곱함
+    Color[] dyes;
+
+    void ReadDyes()
+    {
+        dyes = new Color[bodyRenderers.Length];
+        for (int i = 0; i < dyes.Length; i++)
+        {
+            Material m = bodyRenderers[i] != null ? bodyRenderers[i].sharedMaterial : null;
+            dyes[i] = m != null && m.HasProperty(BaseColorId) ? m.GetColor(BaseColorId) : Color.white;
+        }
+        appliedColor = new Color(-1f, -1f, -1f, -1f);
     }
 
     // 피격·간파 플래시 색을 구분
@@ -816,6 +843,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         stateTime = 0f;
         if (next != State.Windup) lunging = false; // 달려들기는 예고 단계에서만
         OnTokenStateChanged(next); // 공격이 끝나면 공격 차례를 반납
+        OnKindStateChanged(next);  // 활 · 지팡이 내림, 자객 모습 드러남, 주술사 줄 끊김
     }
 
     void Log(string message)

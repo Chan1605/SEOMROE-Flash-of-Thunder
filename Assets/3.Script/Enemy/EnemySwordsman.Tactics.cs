@@ -151,7 +151,7 @@ public partial class EnemySwordsman
     bool IsLastStanding()
     {
         foreach (EnemySwordsman other in alive)
-            if (other != null && other != this && other.state != State.Dead && !other.trainer && other.isActiveAndEnabled) return false;
+            if (other != null && other != this && other.pack == pack && other.state != State.Dead && !other.trainer && other.isActiveAndEnabled) return false;
         return true;
     }
 

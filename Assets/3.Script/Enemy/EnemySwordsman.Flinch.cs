@@ -41,6 +41,7 @@ public partial class EnemySwordsman
     // 핵심: 애니메이터가 포즈를 만든 뒤 가슴 뼈에 회전을 덧붙임 → 어떤 동작 중이든 같은 반응
     void LateUpdate()
     {
+        if (kit != null) kit.Pose(Time.deltaTime * CombatTime.EnemyScale); // 활 · 지팡이를 든 팔
         if (flinchLeft <= 0f || flinchBone == null) return;
         flinchLeft -= Time.deltaTime;
         float k = Mathf.Clamp01(flinchLeft / flinchTime);

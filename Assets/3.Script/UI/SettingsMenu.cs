@@ -85,7 +85,7 @@ public class SettingsMenu : MonoBehaviour
         if (!IsOpen)
         {
             // 스킬트리가 열려 있으면 ESC는 스킬트리가 처리. 궁극기 연출 중엔 열지 않음 (연출은 멈추지 않고 진행돼서)
-            if (inGame && !ResultScreen.IsShowing && !PlayerUltimate.AnyActive && (SkillTreeMenu.Instance == null || !SkillTreeMenu.Instance.IsOpen)) Open();
+            if (inGame && !ResultScreen.IsShowing && !GearScreen.IsOpen && !RegionMapScreen.IsOpen && !QuestBoardScreen.IsOpen && !ForgeScreen.IsOpen && !PlayerUltimate.AnyActive && (SkillTreeMenu.Instance == null || !SkillTreeMenu.Instance.IsOpen)) Open();
         }
         else Back();
     }
@@ -263,7 +263,7 @@ public class SettingsMenu : MonoBehaviour
             && Application.CanStreamedLevelBeLoaded(VillagePortal.VillageScene))
         {
             AddTextButton(content, "VILLAGE", 30, 170f, y, 340f, () => SceneTransition.Load(VillagePortal.VillageScene, true,
-                fromHub ? VillagePortal.TutorialReturnPoint : VillagePortal.ReturnPoint, training));
+                RegionMap.Of(scene) != null ? RegionDirector.TownReturn : fromHub ? VillagePortal.TutorialReturnPoint : VillagePortal.ReturnPoint, training));
             y += 62f;
         }
         if (inGame && Application.CanStreamedLevelBeLoaded(TitleScreen.SceneName))

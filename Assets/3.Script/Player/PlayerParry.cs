@@ -139,6 +139,18 @@ public class PlayerParry : MonoBehaviour
             }
         }
 
+        // 궁수의 화살도 같은 방식 (되돌아감)
+        foreach (FoeArrow arrow in FoeArrow.Active)
+        {
+            if (arrow == null || !arrow.IsParryable || !arrow.IsAboutToHit(transform.position, window, lateWindow)) continue;
+            float dist = (arrow.transform.position - transform.position).sqrMagnitude;
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = arrow;
+            }
+        }
+
         return best;
     }
 

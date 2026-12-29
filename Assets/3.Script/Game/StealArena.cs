@@ -4,17 +4,38 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// 연습장 기술 강탈 도전 (TrainingMode가 붙임): 다섯 무리를 상대하며 처형한 적의 기술을 빼앗아 씀
+// 연습장 강적 사냥 (TrainingMode가 붙임): 다섯 무리를 상대하며 처형한 적의 기술과 이름 있는 강적의 장비를 빼앗음
 //  F7: 시작 · 끝난 뒤 한 번 더 / 싸우는 중 F7: 그만두기
+//  무리마다 강적이 하나. 떨어뜨릴 장비를 입고 나오고, 쓰러뜨리면 그대로 떨어짐 (이미 가진 것은 다시 나오지 않음)
+//  장비(Gear)는 연습장에 있는 동안 늘 적용 → 강적 사냥이 끝난 뒤에도, 보스 1:1(F5)에서도 입고 싸움. 씬을 떠나면 꺼짐
 //  빼앗기와 기술은 PlayerSteal, 아이콘은 StealHud, 적의 검기는 EnemySwordsman.Steal, 여기는 무리 진행과 문구만
 public class StealArena : MonoBehaviour
 {
     // 무리 구성: s 검병 · c 돌격병(돌진 베기) · g 방패병(철벽) · w 검기 정예(검기)
-    static readonly string[] Waves = { "ssc", "sssg", "ssswg", "sssscgw", "sssscgww" };
+    static readonly string[] Waves = { "sss", "sssc", "ssscg", "ssscgw", "sssscgw" };
+
+    // 무리를 이끄는 강적: 종류 · 체력 배율 · 떨어뜨리는 장비
+    class Named
+    {
+        public string name;
+        public char kind;
+        public float health;
+        public GearId[] gear;
+    }
+    static readonly Named[] Leaders =
+    {
+        new Named { name = "질풍의 설풍", kind = 'c', health = 4f, gear = new[] { GearId.FlashBlade, GearId.StormHat } },
+        new Named { name = "까마귀 묵오", kind = 'w', health = 2.6f, gear = new[] { GearId.Raven, GearId.SpreadCharm } },
+        new Named { name = "철벽 강우", kind = 'g', health = 3.5f, gear = new[] { GearId.StormKeeper, GearId.IronRobe } },
+        new Named { name = "사냥꾼 적아", kind = 'c', health = 7f, gear = new[] { GearId.HunterRobe, GearId.CounterCharm } },
+        new Named { name = "흑뢰의 그림자", kind = 'w', health = 4f, gear = new[] { GearId.BlackThunder, GearId.HawkHat } },
+    };
+    const float LeaderExecution = 0.45f; // 강적은 처형 한 번에 최대 체력의 이만큼만 깎임
+    const int LootRest = 6; // 장비를 주운 뒤 다음 무리까지 (갈아입을 틈)
     const float SpawnRadius = 8f;
     const float RestTime = 1.6f;
     const float WaveHeal = 0.25f; // 무리를 끝낼 때 최대 체력 비율
-    const string BestKey = "Steal.BestTime2"; // 무리 구성이 바뀌어 기록을 새로 잼
+    const string BestKey = "Gear.BestTime"; // 싸운 시간만 잼 (장비를 줍고 고르는 동안은 빼고)
 
     static readonly Color ArtColor = new Color(1f, 0.45f, 0.32f);
     static readonly Color Muted = new Color(0.85f, 0.87f, 0.92f);
@@ -27,12 +48,14 @@ public class StealArena : MonoBehaviour
     PlayerThunder thunder;
     PlayerUltimate ultimate;
     PlayerSteal steal;
+    PlayerEnchant enchant;
+    PlayerSkill skill;
     PlayerChargeAttack walls; // 벽 · 바위에 막히는 곳을 재는 데만 씀
 
     readonly List<GameObject> hidden = new List<GameObject>();
     readonly List<EnemySwordsman> enemies = new List<EnemySwordsman>();
     Vector3 center;
-    float startedAt;
+    float fought;
     int wave, savedAttackers;
     bool running;
 
@@ -56,6 +79,8 @@ public class StealArena : MonoBehaviour
         health = FindAnyObjectByType<PlayerHealth>();
         thunder = FindAnyObjectByType<PlayerThunder>();
         ultimate = FindAnyObjectByType<PlayerUltimate>();
+        enchant = FindAnyObjectByType<PlayerEnchant>();
+        skill = FindAnyObjectByType<PlayerSkill>();
         if (health != null)
         {
             center = health.transform.position; // 연습장 시작 자리
@@ -64,6 +89,10 @@ public class StealArena : MonoBehaviour
             steal = health.gameObject.AddComponent<PlayerSteal>();
 
             steal.enabled = false; // 도전 중에만
+
+            Gear.SetActive(true);
+            health.gameObject.AddComponent<PlayerGear>();
+            gameObject.AddComponent<GearHud>().Init(font, health);
         }
         BuildUi();
     }
@@ -71,7 +100,7 @@ public class StealArena : MonoBehaviour
     void OnDestroy()
     {
         if (health != null) health.Died -= OnPlayerDied;
-
+        Gear.SetActive(false);
         if (running) EnemySwordsman.MaxAttackers = savedAttackers;
     }
 
@@ -88,7 +117,9 @@ public class StealArena : MonoBehaviour
     // ===== 진행 =====
     public void Begin()
     {
-        if (running || health == null || health.IsDead) return;
+        if (running || health == null || health.IsDead || IsInvoking(nameof(Restore))) return;
+        if (PlayerUltimate.AnyActive || skill != null && skill.IsActive || enchant != null && enchant.FinisherCharging) return; // 연출이 끝난 뒤에
+        if (enchant != null) enchant.EndNow(); // 연습장에서 켜 둔 강림을 들고 들어가지 않게
         BossDuel duel = GetComponent<BossDuel>();
         if (duel != null) duel.Cancel();
 
@@ -107,7 +138,7 @@ public class StealArena : MonoBehaviour
         if (ultimate != null) ultimate.SetGauge(0f);
         steal.enabled = true;
         steal.ResetRun();
-        startedAt = Time.time;
+        fought = 0f;
         StartCoroutine(Run());
     }
 
@@ -115,19 +146,29 @@ public class StealArena : MonoBehaviour
     {
         for (wave = 0; wave < Waves.Length; wave++)
         {
-            Show($"{wave + 1} / {Waves.Length}", wave == 0 ? "처형(F)하면 그 적의 기술을 빼앗는다  ·  E로 사용" : "", Color.white, 2.2f);
-            Spawn(Waves[wave]);
+            Named leader = Leaders[wave];
+            Show(leader.name, wave == 0 ? "강적을 쓰러뜨리면 입고 있던 장비를 얻는다  ·  처형(F)하면 기술을 빼앗는다 (E)" : $"{wave + 1} / {Waves.Length}", Good, 2.8f);
+            Spawn(Waves[wave], leader);
             while (AliveCount() > 0)
             {
+                fought += Time.deltaTime;
                 CallBack();
                 yield return null;
             }
-            if (wave == Waves.Length - 1) break;
-            health.Heal(health.MaxHealth * WaveHeal);
-            yield return new WaitForSeconds(RestTime);
+            bool last = wave == Waves.Length - 1;
+            if (!last) health.Heal(health.MaxHealth * WaveHeal);
+            bool loot = GearDrop.Count > 0;
+            while (GearDrop.Count > 0) yield return null; // 다 주울 때까지 (오래 두면 스스로 날아옴)
+            if (last) break;
+            for (int left = loot ? LootRest : 0; left > 0; left--)
+            {
+                Show("", $"다음 강적까지 {left}  ·  I 장비창", Color.white, 1.4f);
+                yield return new WaitForSeconds(1f);
+            }
+            if (!loot) yield return new WaitForSeconds(RestTime);
         }
 
-        float time = Time.time - startedAt;
+        float time = fought;
         float best = PlayerPrefs.GetFloat(BestKey, 0f);
         bool record = best <= 0f || time < best;
         if (record)
@@ -138,7 +179,7 @@ public class StealArena : MonoBehaviour
         while (PlayerUltimate.AnyActive || health.GetComponent<PlayerExecution>().IsActive) yield return null; // 마지막 처형이 끝난 뒤 정리
         yield return new WaitForSeconds(1f);
         Restore();
-        Show("모두 베었다", $"{Clock(time)}  ·  강탈 {steal.Steals}번  ·  {(record ? "최고 기록" : "최고 " + Clock(best))}  ·  F7 한 번 더", Good, 8f);
+        Show("모두 베었다", $"{Clock(time)}  ·  {(record ? "최고 기록" : "최고 " + Clock(best))}  ·  장비 {Gear.OwnedCount} / {Gear.All.Length}  ·  I 장비창  ·  F7 한 번 더", Good, 8f);
     }
 
     static string Clock(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
@@ -201,36 +242,59 @@ public class StealArena : MonoBehaviour
         return BossDuel.GroundAt(walls.ClampByObstacles(from, from + dir * SpawnRadius), from.y);
     }
 
-    // 플레이어를 둘러싸고 낙뢰와 함께 나타남
-    void Spawn(string group)
+    // 플레이어를 둘러싸고 낙뢰와 함께 나타남. 강적은 바라보는 쪽 앞에
+    void Spawn(string group, Named leader)
     {
         enemies.Clear();
         EnemySwordsman.MaxAttackers = wave >= 3 ? 4 : wave >= 1 ? 3 : 2;
         blocked.Clear();
         Vector3 from = health.transform.position;
-        float start = Random.Range(0f, 360f);
-        for (int i = 0; i < group.Length; i++)
+        Vector3 forward = Camera.main != null ? Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up).normalized : health.transform.forward;
+        int count = group.Length + 1;
+        for (int i = 0; i < count; i++)
         {
-            Vector3 dir = Quaternion.Euler(0f, start + 360f * i / group.Length, 0f) * Vector3.forward;
+            bool isLeader = i == 0;
+            char kind = isLeader ? leader.kind : group[i - 1];
+            Vector3 dir = Quaternion.Euler(0f, 360f * i / count, 0f) * forward;
             Vector3 pos = OpenSpot(from, dir);
-            GameObject prefab = group[i] == 'c' ? charger : group[i] == 'g' ? guardian : group[i] == 'w' ? elite : swordsman;
+            GameObject prefab = kind == 'c' ? charger : kind == 'g' ? guardian : kind == 'w' ? elite : swordsman;
             var e = Instantiate(prefab, pos, Quaternion.LookRotation(-dir, Vector3.up)).GetComponent<EnemySwordsman>();
             e.DisableRespawn();
             e.MarkTemporary();
-            e.ApplyScaling(1f, 1.3f, 0f); // 경험치는 주지 않음 (본편 성장과 섞이지 않게)
-
+            e.ApplyScaling(isLeader ? leader.health : 1f, 1.3f, 0f); // 경험치는 주지 않음 (본편 성장과 섞이지 않게)
+            if (isLeader) Lead(e, leader);
             e.Alert();
             e.HoldFor(0.7f + 0.15f * i);
             enemies.Add(e);
-            ThunderBolt3D.StrikeDark(pos + Vector3.up * 14f, pos, 0.8f, 2);
+            ThunderBolt3D.StrikeDark(pos + Vector3.up * 14f, pos, isLeader ? 1.6f : 0.8f, isLeader ? 4 : 2);
         }
+    }
+
+    void Lead(EnemySwordsman e, Named leader)
+    {
+        e.name = leader.name;
+        e.Wear(System.Array.ConvertAll(leader.gear, Gear.Get));
+        e.ShowAsBoss(leader.name, LeaderExecution);
+        e.Died += fallen =>
+        {
+            Vector3 at = fallen.transform.position;
+            Vector3 side = Vector3.Cross(Vector3.up, at - health.transform.position).normalized;
+            int n = 0;
+            foreach (GearId id in leader.gear)
+            {
+                if (Gear.Owns(id)) continue;
+                Vector3 spot = at + side * (n++ == 0 ? 0.9f : -0.9f);
+                if (!CanWalk(health.transform.position, spot)) spot = at;
+                GearDrop.Spawn(id, at, BossDuel.GroundAt(spot, at.y), health.transform);
+            }
+        };
     }
 
     void OnPlayerDied()
     {
         if (!running) return;
         StopAllCoroutines();
-        Show("쓰러졌다", $"{wave + 1}번째 무리까지  ·  강탈 {steal.Steals}번  ·  F7 다시", ArtColor, 6f);
+        Show("쓰러졌다", $"{Leaders[wave].name}에게  ·  모은 장비는 남는다  ·  F7 다시", ArtColor, 6f);
         Invoke(nameof(Restore), 1.5f); // 연습장이 일으켜 세우기 전에 치움
     }
 
@@ -247,6 +311,7 @@ public class StealArena : MonoBehaviour
     {
         running = false;
         steal.enabled = false; // 빼앗은 기술도 잃음
+        GearDrop.CollectAll();
         foreach (EnemySwordsman e in enemies)
             if (e != null && e.IsAlive) Destroy(e.gameObject);
         enemies.Clear();

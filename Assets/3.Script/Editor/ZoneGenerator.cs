@@ -527,7 +527,7 @@ public static class ZoneGenerator
     }
 
     // 반지름 1 원판 (가운데 촘촘한 고리 5겹 · 둘레 48칸)
-    static Mesh WaterDisc()
+    internal static Mesh WaterDisc()
     {
         string path = $"{DataFolder}/Water_Disc.asset";
         var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -884,7 +884,7 @@ public static class ZoneGenerator
     }
 
     // 명신 도리이: 받침돌 위 둥근 기둥 2 · 관목(누키) · 현판 · 시마키 · 끝이 들린 검은 갓(가사기)
-    static void BuildTorii(Transform gate, ZoneTheme t)
+    internal static void BuildTorii(Transform gate, ZoneTheme t)
     {
         Material red = t.gateMaterial;
         Material black = t.gateTrimMaterial != null ? t.gateTrimMaterial : red;

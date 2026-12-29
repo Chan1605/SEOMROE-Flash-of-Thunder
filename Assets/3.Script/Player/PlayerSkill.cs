@@ -59,6 +59,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     Phase phase = Phase.Ready;
     float holdTime;
     int chargeLevel;
+    float spent; // 이번 Q에 쓴 뇌기 (섬광이 돌려줄 한도)
     int dashCount;
     Vector3 dashStart, dashEnd;
     float dashTimer;
@@ -86,6 +87,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     // 이펙트(PlayerVfx)용 이벤트: 돌진 시작·끝 지점, 일괄 베기로 베인 대상 위치
     public event System.Action<Vector3, Vector3> Dashed;
     public event System.Action<Vector3> TargetCut;
+    public event System.Action<int> CutsLanded; // Q의 피해가 한꺼번에 들어간 순간 (쓰러뜨린 수). 섬광 각성(PlayerGear)이 검기를 냄
     public event System.Action<Vector3> MarkCut; // [변경] 베인 대상 중 표식한 적만 (경로에서 스친 적 제외)
 
     // Q를 누르고 있는 동안(자세·차지) 이펙트용 이벤트
@@ -207,6 +209,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
         holdTime = 0f;
         chargeLevel = 0;
         dashCount = 0;
+        spent = 0f;
         pendingHits.Clear();
 
         aimTarget = FindTarget(transform.position, transform.forward, data.RangeAt(data.MaxChargeLevel), 360f, false); // 주변 360° 자동 선택
@@ -277,7 +280,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     {
         RestoreTimeScale();
         HoldEnded?.Invoke();
-        if (UsesGauge) thunder.TrySpend(thunder.SkillCost(chargeLevel)); // 놓는 순간 단계별 비용 차감
+        if (UsesGauge) Pay(thunder.SkillCost(chargeLevel)); // 놓는 순간 단계별 비용 차감
 
         // 바라보던 대상이 이번 단계 사거리 안이면 그 대상에게, 아니면 정면 원뿔에서 다시 찾고 없으면 정면으로 헛돌진
         Vector3 dir = transform.forward;
@@ -382,7 +385,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
         {
             IDamageable next = FindTarget(transform.position, transform.forward, data.ChainRange, 360f, UsesGauge && staggerOnly); // 흐트러짐 모드에서만 흐트러진 적에게만 연쇄
             // 연격 한 번마다 뇌기 data.TapChainCost. 모자라면 이어지지 않음
-            if (next != null && (!UsesGauge || data.TapChainCost <= 0f || thunder.TrySpend(data.TapChainCost)))
+            if (next != null && (!UsesGauge || data.TapChainCost <= 0f || Pay(data.TapChainCost)))
             {
                 StartDash(next, transform.forward);
                 return;
@@ -442,9 +445,26 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
         if (killsApplied && finishTimer >= end) EndSkill(true); // 끝까지 마친 경우만 납도
     }
 
+    bool Pay(float cost)
+    {
+        if (!thunder.TrySpend(cost)) return false;
+        spent += cost;
+        return true;
+    }
+
+    // 섬광(Gear): 쓰러뜨린 수만큼, 이번 Q에 쓴 만큼까지만 돌려줌 (벨수록 뇌기가 불어나지 않게)
+    void RefundKills(int kills)
+    {
+        float refund = Mathf.Min(kills * Gear.DrawRefund, spent);
+        if (!UsesGauge || !Gear.Has(GearEffect.DrawRefund) || refund <= 0f) return;
+        spent -= refund;
+        thunder.Add(refund);
+        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.4f, $"뇌기 +{refund:0.#}", Gear.Get(GearId.FlashBlade).color);
+    }
+
     void ApplyPendingHits()
     {
-        int applied = 0;
+        int applied = 0, kills = 0;
         foreach (PendingHit hit in pendingHits)
         {
             if (hit.Target == null || (hit.Target as Object) == null) continue;
@@ -471,10 +491,14 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
             if (marked && Charms.Has(CharmId.SingleMark)) { info.Damage *= CharmEffects.MarkDamageScale; info.PostureDamage *= Charms.MarkPosture; } // [변경] 부적 '일점 필살': 표식한 적에게만
             if (stats != null) info = stats.Modify(info);
             hit.Target.ReceiveDamage(info);
+            if (hit.Target is EnemySwordsman cut && !cut.IsAlive) kills++;
             applied++;
             TargetCut?.Invoke(((Component)hit.Target).transform.position);
             if (marked) MarkCut?.Invoke(((Component)hit.Target).transform.position);
         }
+
+        RefundKills(kills);
+        if (applied > 0) CutsLanded?.Invoke(kills);
 
         if (applied > 0)
         {

@@ -16,20 +16,20 @@ public class SlashWave : MonoBehaviour
     StealFx fx;
     GameObject owner;
     Vector3 direction;
-    float range, width, damage, posture, speed, mirror, traveled, age, jaggedAt, forkAt;
+    float range, width, damage, posture, speed, mirror, traveled, age, jaggedAt, forkAt, body;
     Mesh thick, thin;
     readonly HashSet<IDamageable> hit = new HashSet<IDamageable>();
     readonly Collider[] buffer = new Collider[16];
 
     // swing: 뒤에서 볼 때 칼끝이 지나간 방향 (x 오른쪽 · y 위). 0이면 수평
-    public static void Fire(GameObject owner, Vector3 origin, Vector3 direction, Vector2 swing, float range, float width, float damage, float posture, float speed)
+    public static void Fire(GameObject owner, Vector3 origin, Vector3 direction, Vector2 swing, float range, float width, float damage, float posture, float speed, float body = 0.45f) // body: 날 한 장의 진하기
     {
         float roll = swing.sqrMagnitude < 0.0001f ? 0f : Mathf.Atan2(swing.y, swing.x) * Mathf.Rad2Deg;
         if (roll > 90f) roll -= 180f; // 기울기만. 어느 쪽에서 그었는지는 mirror가 맡음
         else if (roll < -90f) roll += 180f;
         roll = Mathf.Clamp(roll, -MaxTilt, MaxTilt);
 
-        StealFx fx = StealFx.Create("SlashWave", origin, Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(0f, 0f, roll), 0f, null, StealFx.Blue);
+        StealFx fx = StealFx.Create("SlashWave", origin, Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(0f, 0f, roll), 0f, null, Gear.Thunder);
         var wave = fx.gameObject.AddComponent<SlashWave>();
         wave.fx = fx;
         wave.owner = owner;
@@ -39,6 +39,7 @@ public class SlashWave : MonoBehaviour
         wave.damage = damage;
         wave.posture = posture;
         wave.speed = speed;
+        wave.body = body;
         wave.mirror = swing.x < 0f ? -1f : 1f;
         Vector3 size = Vector3.one * width * 0.5f;
         fx.Add(wave.thick = Ribbon(), StealFx.boltMat, size);
@@ -81,7 +82,7 @@ public class SlashWave : MonoBehaviour
         foreach (StealFx.Sheet s in sheets) s.head = head;
         sheets[0].alpha = sheets[1].alpha = flicker * (1f - fade);
         sheets[2].dissolve = 0.28f + fade * 0.6f;
-        sheets[2].alpha = 0.45f * (1f - fade);
+        sheets[2].alpha = body * (1f - fade);
         fx.Glow(7f, 5f * flicker * (1f - fade), Vector3.back * 0.4f);
 
         if (age >= jaggedAt)
@@ -93,7 +94,7 @@ public class SlashWave : MonoBehaviour
         if (age < forkAt || fade > 0.4f) return;
         forkAt = age + ForkEvery;
         float a = Random.Range(-0.85f, 0.85f);
-        StealFx.Bolt(Edge(a), Edge(a + Random.Range(-0.25f, 0.25f)) - direction * Random.Range(0.5f, 1.4f) + Vector3.up * Random.Range(-0.7f, 0.5f), 0.1f, 0, 0.12f, StealFx.Blue);
+        StealFx.Bolt(Edge(a), Edge(a + Random.Range(-0.25f, 0.25f)) - direction * Random.Range(0.5f, 1.4f) + Vector3.up * Random.Range(-0.7f, 0.5f), 0.1f, 0, 0.12f, Gear.Thunder);
     }
 
     // 앞날 위의 자리 (t -1 ~ 1)
@@ -177,7 +178,7 @@ public class SlashWave : MonoBehaviour
                 HitPoint = c.ClosestPoint(transform.position),
                 Direction = direction
             });
-            StealFx.Cut(PlayerSteal.Chest(c), direction, 1.9f, StealFx.Blue);
+            StealFx.Cut(PlayerSteal.Chest(c), direction, 1.9f, Gear.Thunder);
         }
     }
 }

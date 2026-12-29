@@ -74,7 +74,7 @@ public partial class EnemySwordsman
     // 공격 관련 상태가 아니면 차례 반납, 추적이 아니면 옆걸음 애니메이션 표시 해제
     void OnTokenStateChanged(State next)
     {
-        bool attacking = next == State.Windup || next == State.Attack || next == State.ChargeWindup || next == State.Charge;
+        bool attacking = next == State.Windup || next == State.Attack || next == State.ChargeWindup || next == State.Charge || next == State.ShadeGone;
         if (!attacking) ReleaseToken();
         if (next != State.Chase) strafeAnim = false;
         strafeVelocity = Vector3.zero;
@@ -108,19 +108,21 @@ public partial class EnemySwordsman
         v += Separation() * strafeSpeed;
         strafeVelocity = Vector3.ClampMagnitude(v, strafeSpeed * 1.3f);
         moveSpeed = 0f;
-
-        if (animator != null && animator.HasState(0, StrafeHash))
-        {
-            if (!strafeAnim)
-            {
-                strafeAnim = true;
-                animator.CrossFadeInFixedTime(StrafeHash, 0.25f, 0, 0f);
-            }
-            Vector3 local = transform.InverseTransformDirection(strafeVelocity) / Mathf.Max(strafeSpeed, 0.01f);
-            animator.SetFloat(StrafeXHash, local.x, 0.15f, dt);
-            animator.SetFloat(StrafeZHash, local.z, 0.15f, dt);
-        }
+        PlayStrafe(dt);
         return true;
+    }
+
+    void PlayStrafe(float dt)
+    {
+        if (animator == null || !animator.HasState(0, StrafeHash)) return;
+        if (!strafeAnim)
+        {
+            strafeAnim = true;
+            animator.CrossFadeInFixedTime(StrafeHash, 0.25f, 0, 0f);
+        }
+        Vector3 local = transform.InverseTransformDirection(strafeVelocity) / Mathf.Max(strafeSpeed, 0.01f);
+        animator.SetFloat(StrafeXHash, local.x, 0.15f, dt);
+        animator.SetFloat(StrafeZHash, local.z, 0.15f, dt);
     }
 
     // 가까운 아군에게서 밀려나는 방향 (겹쳐 서지 않게). 부딪히면 도는 방향도 바꿈

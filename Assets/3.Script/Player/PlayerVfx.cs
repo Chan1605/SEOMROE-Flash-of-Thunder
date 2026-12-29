@@ -242,14 +242,36 @@ public class PlayerVfx : MonoBehaviour
 
     void OnAttackStarted(AttackData attack, AttackInput input)
     {
-        if (swordTrail && trail != null) trail.SetEmitting(true);
+        if (swordTrail && trail != null)
+        {
+            if (trailStart != null) StopCoroutine(trailStart);
+            trailStart = StartCoroutine(StartTrail());
+        }
 
         bladeActive = bladeLightning && input == AttackInput.Heavy;
         bladeTimer = 0f;
     }
 
+    Coroutine trailStart;
+    PlayerBodyMotion bodyMotion;
+
+    // 적 쪽으로 휙 돌아선 직후엔 몸이 도는 만큼 칼도 크게 돌아 헛궤적이 남으므로 다 돈 뒤부터 그림
+    System.Collections.IEnumerator StartTrail()
+    {
+        if (bodyMotion == null) bodyMotion = GetComponentInChildren<PlayerBodyMotion>();
+        if (!trail.Emitting && bodyMotion != null)
+        {
+            yield return null;
+            for (float t = 0f; t < 0.12f && bodyMotion.Turning; t += Time.deltaTime) yield return null;
+        }
+        trail.SetEmitting(true);
+        trailStart = null;
+    }
+
     void OnSwingFinished()
     {
+        if (trailStart != null) StopCoroutine(trailStart);
+        trailStart = null;
         if (trail != null) trail.SetEmitting(false);
         bladeActive = false;
     }

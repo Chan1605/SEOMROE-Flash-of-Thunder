@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // 구역 3 적 종류: 같은 EnemySwordsman 상태 머신에 행동만 추가 (방패병 = 정면 가드, 돌격병 = 원거리 돌진)
-public enum EnemyKind { Swordsman, Guardian, Charger, Boss } // Boss: 마지막 구역 보스 (EnemySwordsman.Boss.cs)
+// Archer 궁수 · Shade 자객 · Shaman 주술사: 탐색 지역에 섞여 나옴 (EnemySwordsman.Kinds.cs). 저장된 데이터가 번호를 쓰므로 뒤에만 추가
+public enum EnemyKind { Swordsman, Guardian, Charger, Boss, Archer, Shade, Shaman } // Boss: 마지막 구역 보스 (EnemySwordsman.Boss.cs)
 
 [CreateAssetMenu(menuName = "Combat/Enemy Data", fileName = "EnemyData")]
 public class EnemyData : ScriptableObject
@@ -91,6 +92,13 @@ public class EnemyData : ScriptableObject
     [SerializeField] float chargeCooldown = 2.5f;
     [SerializeField] float exhaustTime = 1.4f;
 
+    // 궁수 · 자객 · 주술사: 알맞은 거리(x보다 가까우면 물러남 · y보다 멀면 다가옴)와 기술 수치
+    [Header("Archer · Shade · Shaman")]
+    [SerializeField] Vector2 keepRange = new Vector2(7f, 12f);
+    [SerializeField] float skillDamage = 14f;   // 화살 한 대 · 벼락 한 발 (자객은 firstAttack)
+    [SerializeField] float skillWindup = 1.1f;  // 시위를 당기는 · 주문을 외우는 시간
+    [SerializeField] float skillCooldown = 5f;  // 자객이 다시 사라지기까지
+
     // 보스: 경직 없이 버티다 체간(자세)이 가득 차면 붕괴 → 처형(즉사 대신 최대 체력 비율 피해)
     // 1페이즈 체력을 다 깎으면 쓰러졌다 일어나며 체력이 phase2Ratio까지 차오름 → 포효 → 2페이즈(빨라짐 + 새 패턴)
     [Header("Boss")]
@@ -109,6 +117,7 @@ public class EnemyData : ScriptableObject
     [SerializeField, Range(0.1f, 1f)] float phase2Ratio = 1f; // 2페이즈 부활 때 회복하는 체력 비율 (1 = 가득)
     [SerializeField] float reviveFallTime = 1.6f;   // 쓰러져 있는 시간
     [SerializeField] float reviveFillTime = 1.6f;   // 일어나며 체력이 차오르는 시간
+    [SerializeField] bool ironWall = false; // 앞을 막는 철벽 + 천둥 부름 (EnemySwordsman.IronWall.cs). Thunder Rain 수치는 천둥 부름이 씀
     [SerializeField] bool introPortal = true;       // 첫 등장: 레터박스 + 포탈에서 걸어 나옴
     [SerializeField] float phase2Speed = 1.15f;       // 2페이즈 동작 배속
     [SerializeField] float phase2CooldownScale = 0.7f;
@@ -273,6 +282,10 @@ public class EnemyData : ScriptableObject
     public float ChargeTurnSpeed => chargeTurnSpeed;
     public float ChargeCooldown => chargeCooldown;
     public float ExhaustTime => exhaustTime;
+    public Vector2 KeepRange => keepRange;
+    public float SkillDamage => skillDamage;
+    public float SkillWindup => skillWindup;
+    public float SkillCooldown => skillCooldown;
 
     public string DisplayName => displayName;
     public float MaxPosture => maxPosture;
@@ -290,6 +303,7 @@ public class EnemyData : ScriptableObject
     public float ReviveFallTime => reviveFallTime;
     public float ReviveFillTime => reviveFillTime;
     public bool IntroPortal => introPortal;
+    public bool IronWall => ironWall;
     public bool ParryTell => parryTell;
     public float ParryTellLead => parryTellLead;
     public float Phase2LeapHeightScale => phase2LeapHeightScale;

@@ -51,7 +51,7 @@ public class SheathedSwordVisual : MonoBehaviour
 
         // 핵심: 전투 자세이거나, 납도 모션이 아직 끝나기 전이면 손에 든 칼
         float progress = stance.SheatheProgress;
-        bool inHand = stance.InCombatStance || (progress >= 0f && progress < swapAt);
+        bool inHand = stance.SwordInHand || (progress >= 0f && progress < swapAt);
 
         int state = inHand ? 1 : 0;
         if (state == shownInHand) return;

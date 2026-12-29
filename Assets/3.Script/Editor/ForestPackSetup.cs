@@ -913,7 +913,7 @@ public static class ForestPackSetup
     }
 
     // 팩 셰이더의 나뭇잎 흔들림은 씬에 바람 프리팹이 있어야 움직임
-    static void EnsureWind()
+    internal static void EnsureWind()
     {
         if (GameObject.Find(WindName) != null) return;
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WindPrefabPath);

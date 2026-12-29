@@ -12,8 +12,10 @@ using UnityEngine.SceneManagement;
 //  이펙트는 StealFx (검은 몸 + 붉게 타들어 가는 가장자리). R 각성의 푸른 · 금빛 검기와 색으로 구분
 //  강화(ArtUpgrades): 구역을 깰 때마다 하나씩 골라 기술의 모양이 바뀜. 많이 자란 기술일수록 앞날이 금빛으로 달아오름
 //  철벽: 잠깐 버티며 맞는 공격을 피해 없이 받아 내고, 받아 낸 만큼 크게 터뜨림 (4번 받으면 바로 · E를 다시 누르면 일찍)
+//  도둑까마귀(Gear)를 들면 두 칸: E · T. 다 차 있으면 먼저 빼앗은 것이 바뀜
 //  누구든 처형하면 바로 다시 쓸 수 있음 → 기술로 쓸고, 처형으로 되살려 또 쓸어 냄 (연습장 도전은 재사용이 짧고 적을 벨 때마다 더 빨라짐)
-public class PlayerSteal : MonoBehaviour
+//  쫓는 화살 · 그림자 베기 · 낙뢰 부름은 PlayerSteal.Arts
+public partial class PlayerSteal : MonoBehaviour
 {
     static readonly int LocomotionHash = Animator.StringToHash("Locomotion");
     static readonly int RushHash = Animator.StringToHash("Skill_Release");
@@ -40,18 +42,28 @@ public class PlayerSteal : MonoBehaviour
     const float BlastDamage = 45f, BlastPerHit = 18f, BlastRadius = 4.2f, RadiusPerHit = 0.4f, BlastLaunch = 1.2f; // 네 번 다 받아도 정예는 버팀
     const int MaxAbsorb = 4;
 
-    enum Phase { None, Rush, Smash, Wave, Brace, Blast }
+    enum Phase { None, Rush, Smash, Wave, Brace, Blast, Volley, Blink, Storm }
     // 연속 돌진: 첫 돌진이 끝난 뒤 이 시간 안에 다시 누르면 이어짐
     const float ChainWindow = 1.2f, TrailDelay = 0.28f, TrailStep = 2.4f, TrailStagger = 0.05f;
 
+    // 기술 칸: 평소엔 첫 칸(E)만, 도둑까마귀를 들면 둘째 칸(T)까지
+    class Slot
+    {
+        public StolenArt art;
+        public float readyAt, cooldown = 1f, takenAt;
+    }
+    readonly Slot[] slots = { new Slot(), new Slot() };
+    Slot cur, pressed; // 지금 쓰는 칸 · 마지막에 누른 칸
+
     Phase phase;
-    int chainLeft;
+    int chainLeft; // 돌진 베기는 한 칸에만 있으므로 하나로 충분
     float chainUntil = -1f;
     StealFx.Palette look = StealFx.Red;
-    float power = 1f, timer, readyAt, cooldown = 1f, lastPress = -9f;
+    float power = 1f, timer, lastPress = -9f;
     bool struck, releasePressed;
     Vector3 from, to, direction;
     int hitCount, absorbed;
+    bool bolting; // 지금 때리는 것이 벼락인지 (낙뢰 부름)
 
     Animator animator;
     CharacterController controller;
@@ -73,7 +85,7 @@ public class PlayerSteal : MonoBehaviour
     readonly HashSet<IDamageable> hits = new HashSet<IDamageable>();
 
     // ===== 자동 부착 =====
-    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon" };
+    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName };
     static PlayerSteal current;
     static int keyHeldFrame = -9;
     bool carried; // 본편: 씬 이동 · 저장에 이어짐 (RunState)
@@ -114,7 +126,7 @@ public class PlayerSteal : MonoBehaviour
     public static void Grown(StolenArt art)
     {
         if (current == null || !current.enabled) return;
-        current.readyAt = 0f;
+        current.slots[0].readyAt = 0f;
         if (current.Art == StolenArt.None) current.Art = art;
         if (current.Art != art) return;
         current.look = StealFx.Heated(ArtUpgrades.Heat(art));
@@ -122,18 +134,27 @@ public class PlayerSteal : MonoBehaviour
         current.Stolen?.Invoke(art); // 화면의 기술 칸이 한 번 튐
     }
 
-    public StolenArt Art { get; private set; }
+    public const int MaxSlots = 2;
+    public int SlotCount => Gear.Has(GearEffect.TwoArts) ? MaxSlots : 1;
+    public StolenArt Art { get => slots[0].art; private set => slots[0].art = value; }
+    public StolenArt ArtIn(int slot) => slots[slot].art;
     public bool IsActive => phase != Phase.None;
-    public float Cooldown01 => Mathf.Clamp01((readyAt - Time.time) / cooldown);
+    public float Cooldown01(int slot) => Mathf.Clamp01((slots[slot].readyAt - Time.time) / slots[slot].cooldown);
     public int Absorbed => absorbed;
-    public bool ChainReady => Art == StolenArt.Charge && chainLeft > 0 && Time.time < chainUntil; // 연속 돌진을 이어 쓸 수 있음
+    public bool ChainReady(int slot) => ChainReady(slots[slot]);
+    bool ChainReady(Slot s) => s.art == StolenArt.Charge && chainLeft > 0 && Time.time < chainUntil; // 연속 돌진을 이어 쓸 수 있음
     public int Steals { get; private set; }
     public event Action<StolenArt> Stolen;
+    public event Action<StolenArt> Used; // 기술을 새로 씀 (이어지는 돌진은 빼고)
 
-    public static string Name(StolenArt art) => art == StolenArt.Charge ? "돌진 베기" : art == StolenArt.Wave ? "검기" : art == StolenArt.Guard ? "철벽" : "";
+    public static string Name(StolenArt art) => art == StolenArt.Charge ? "돌진 베기" : art == StolenArt.Wave ? "검기" : art == StolenArt.Guard ? "철벽"
+        : art == StolenArt.Arrow ? "쫓는 화살" : art == StolenArt.Blink ? "그림자 베기" : art == StolenArt.Storm ? "낙뢰 부름" : "";
+    static float BaseCooldown(StolenArt art) => art == StolenArt.Charge ? RushCooldown : art == StolenArt.Wave ? WaveCooldown : art == StolenArt.Guard ? GuardCooldown
+        : art == StolenArt.Arrow ? VolleyCooldown : art == StolenArt.Blink ? BlinkCooldown : StormCooldown;
 
     void Awake()
     {
+        cur = pressed = slots[0];
         animator = GetComponentInChildren<Animator>();
         controller = GetComponent<CharacterController>();
         combat = GetComponent<PlayerCombat>();
@@ -159,6 +180,7 @@ public class PlayerSteal : MonoBehaviour
         health.Absorb = OnAbsorb;
         execution.Executed += OnExecuted;
         EnemySwordsman.AnyKilled += OnKilled;
+        Gear.Changed += OnGearChanged;
     }
 
     void OnDisable()
@@ -168,35 +190,57 @@ public class PlayerSteal : MonoBehaviour
         health.Absorb = null;
         execution.Executed -= OnExecuted;
         EnemySwordsman.AnyKilled -= OnKilled;
+        Gear.Changed -= OnGearChanged;
         if (IsActive) End(true);
-        Art = StolenArt.None;
+        Drop();
+    }
+
+    // 두 칸짜리 검을 내려놓으면 둘째 칸의 기술은 잃음 (첫 칸이 비어 있으면 그리로 옮김)
+    void OnGearChanged()
+    {
+        if (SlotCount > 1 || slots[1].art == StolenArt.None) return;
+        if (IsActive) End(true);
+        if (slots[0].art == StolenArt.None) (slots[0], slots[1]) = (slots[1], slots[0]);
+        slots[1].art = StolenArt.None;
+        slots[1].readyAt = 0f;
+        cur = pressed = slots[0];
+    }
+
+    void Drop()
+    {
+        foreach (Slot s in slots)
+        {
+            s.art = StolenArt.None;
+            s.readyAt = 0f;
+        }
     }
 
     public void ResetRun()
     {
         if (IsActive) End(true);
-        Art = StolenArt.None;
+        Drop();
         Steals = 0;
-        readyAt = 0f;
         chainLeft = 0;
     }
 
     void OnDied(PlayerHealth who)
     {
-        if (who == health) Art = StolenArt.None; // 쓰러지면 잃음
+        if (who == health) Drop(); // 쓰러지면 잃음
     }
 
     // ===== 빼앗기 =====
     void OnExecuted(EnemySwordsman victim)
     {
-        readyAt = 0f; // 기술이 없는 적이라도 처형하면 바로 다시 쓸 수 있음
+        foreach (Slot s in slots) s.readyAt = 0f; // 기술이 없는 적이라도 처형하면 바로 다시 쓸 수 있음
         if (victim != null && victim.Art != StolenArt.None) Take(victim.Art, victim.transform.position);
     }
 
     void Take(StolenArt art, Vector3 source)
     {
-        Art = art;
-        readyAt = 0f;
+        Slot slot = SlotFor(art);
+        slot.art = art;
+        slot.readyAt = 0f;
+        slot.takenAt = Time.time;
         chainLeft = 0;
         look = StealFx.Heated(ArtUpgrades.Heat(art));
         Steals++;
@@ -209,16 +253,29 @@ public class PlayerSteal : MonoBehaviour
         Stolen?.Invoke(art);
     }
 
+    // 이미 가진 기술이면 그 칸 → 빈 칸 → 먼저 빼앗은 칸
+    Slot SlotFor(StolenArt art)
+    {
+        if (SlotCount == 1 || slots[0].art == art) return slots[0];
+        if (slots[1].art == art) return slots[1];
+        if (slots[0].art == StolenArt.None) return slots[0];
+        if (slots[1].art == StolenArt.None) return slots[1];
+        return slots[0].takenAt <= slots[1].takenAt ? slots[0] : slots[1];
+    }
+
     void OnKilled(EnemySwordsman enemy)
     {
-        if (!carried) readyAt -= KillRefund; // 본편은 처형해야만 바로 되살아남
+        if (carried) return; // 본편은 처형해야만 바로 되살아남
+        foreach (Slot s in slots) s.readyAt -= KillRefund;
     }
 
     // ===== 쓰기 =====
     void Update()
     {
         if (GamePause.IsPaused) return;
-        if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) Press();
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb.eKey.wasPressedThisFrame && Time.frameCount - keyHeldFrame > 1) Press(slots[0]); // 상호작용이 먼저
+        if (kb != null && SlotCount > 1 && kb.tKey.wasPressedThisFrame) Press(slots[1]);
 
         if (phase == Phase.None)
         {
@@ -235,21 +292,28 @@ public class PlayerSteal : MonoBehaviour
         else if (phase == Phase.Smash) UpdateSmash();
         else if (phase == Phase.Brace) UpdateBrace();
         else if (phase == Phase.Blast) UpdateBlast();
+        else if (phase == Phase.Volley) UpdateVolley();
+        else if (phase == Phase.Blink) UpdateBlink();
+        else if (phase == Phase.Storm) UpdateStorm();
         else UpdateWave();
     }
 
-    void Press()
+    void Press(Slot slot)
     {
-        if (Time.frameCount - keyHeldFrame <= 1) return; // 상호작용이 먼저
-        if (phase == Phase.Brace) releasePressed = true; // 버티는 중 다시 누름 = 일찍 터뜨리기
-        else lastPress = Time.time;
+        if (phase == Phase.Brace && slot == cur)
+        {
+            releasePressed = true; // 버티는 중 다시 누름 = 일찍 터뜨리기
+            return;
+        }
+        pressed = slot;
+        lastPress = Time.time;
     }
 
     bool Interrupted() => health.IsDead || health.IsStunned || dodge.IsDodging || skill.IsActive || parry.IsActive || execution.IsActive;
 
     bool CanUse()
     {
-        if (Art == StolenArt.None || Time.time < readyAt && !ChainReady || PlayerUltimate.AnyActive || SceneTransition.Busy) return false;
+        if (pressed.art == StolenArt.None || Time.time < pressed.readyAt && !ChainReady(pressed) || PlayerUltimate.AnyActive || SceneTransition.Busy) return false;
         if (health.IsDead || health.IsStunned || skill.IsActive || parry.IsActive || execution.IsActive || charge.IsDashing) return false;
         if (dodge.IsDodging && !dodge.CanCancel) return false;
         return locomotion == null || locomotion.IsGrounded;
@@ -259,6 +323,7 @@ public class PlayerSteal : MonoBehaviour
     {
         if (phase != Phase.None || !CanUse()) return false;
         lastPress = -9f;
+        cur = pressed;
         if (dodge.IsDodging) dodge.Interrupt();
         charge.Cancel();
         combat.CancelAttack();
@@ -271,19 +336,24 @@ public class PlayerSteal : MonoBehaviour
         hitCount = absorbed = 0;
         struck = false;
         timer = 0f;
-        look = StealFx.Heated(ArtUpgrades.Heat(Art));
-        if (ChainReady) chainLeft--; // 이어지는 돌진은 재사용 시간을 새로 쓰지 않음
+        look = StealFx.Heated(ArtUpgrades.Heat(cur.art));
+        if (ChainReady(cur)) chainLeft--; // 이어지는 돌진은 재사용 시간을 새로 쓰지 않음
         else
         {
-            cooldown = Art == StolenArt.Charge ? RushCooldown : Art == StolenArt.Wave ? WaveCooldown : GuardCooldown;
-            if (carried) cooldown *= CarriedCooldown;
-            readyAt = Time.time + cooldown;
-            chainLeft = Art == StolenArt.Charge ? ArtUpgrades.ChainRushes : 0;
+            cur.cooldown = BaseCooldown(cur.art);
+            if (carried) cur.cooldown *= CarriedCooldown;
+            cur.cooldown *= Gear.ArtCooldown;
+            Used?.Invoke(cur.art);
+            cur.readyAt = Time.time + cur.cooldown;
+            chainLeft = cur.art == StolenArt.Charge ? ArtUpgrades.ChainRushes : 0;
         }
         chainUntil = -1f;
         power = Power();
-        if (Art == StolenArt.Charge) StartRush();
-        else if (Art == StolenArt.Wave) StartWave();
+        if (cur.art == StolenArt.Charge) StartRush();
+        else if (cur.art == StolenArt.Wave) StartWave();
+        else if (cur.art == StolenArt.Arrow) StartVolley();
+        else if (cur.art == StolenArt.Blink) StartBlink();
+        else if (cur.art == StolenArt.Storm) StartStorm();
         else StartBrace();
         return true;
     }
@@ -296,10 +366,10 @@ public class PlayerSteal : MonoBehaviour
     {
         float scale = float.MaxValue;
         foreach (EnemySwordsman e in EnemySwordsman.Alive)
-            if (e != null && e.CanBeTargeted && !e.IsBoss) scale = Mathf.Min(scale, e.HealthScale);
+            if (e != null && e.CanBeTargeted && !e.IsBoss && !e.WearsGear) scale = Mathf.Min(scale, e.HealthScale);
         if (scale == float.MaxValue) return 1f;
         bool trial = ZoneArena.Fighting != null && ZoneArena.Fighting.Endless;
-        return Mathf.Clamp(scale / (stats != null ? stats.AttackPower : 1f), 1f, trial ? MaxTrialPower : MaxPower);
+        return Mathf.Clamp(scale / (stats != null ? stats.BasePower : 1f), 1f, trial ? MaxTrialPower : MaxPower);
     }
 
     // 락온 대상 → 이동 입력 방향 → 정면. 그 방향 가까이에 적이 있으면 그쪽으로 맞춰 줌
@@ -400,7 +470,7 @@ public class PlayerSteal : MonoBehaviour
             if (followCamera != null) followCamera.Shake(0.22f + 0.05f * ArtUpgrades.QuakeRadius, 0.25f);
             if (hitCount > 0) CombatTime.SlowEnemies(0.03f, 0.1f, 0.08f);
         }
-        if (struck && ChainReady && Time.time - lastPress <= InputBuffer) // 내려찍은 뒤 남은 동작을 끊고 바로 이어서 돌진
+        if (struck && pressed == cur && ChainReady(cur) && Time.time - lastPress <= InputBuffer) // 내려찍은 뒤 남은 동작을 끊고 바로 이어서 돌진
         {
             End(true);
             TryUse();
@@ -426,6 +496,7 @@ public class PlayerSteal : MonoBehaviour
             float roll = UnityEngine.Random.Range(12f, 20f) / ArtUpgrades.GreatWidth * (UnityEngine.Random.value < 0.5f ? 1f : -1f); // 칼 궤적과 검기를 같은 기울기로. 넓을수록 덜 기울임 (들린 쪽 끝이 적 머리 위로 지나가지 않게)
             StealFx.Swing(origin, direction, roll, 2.1f, 0.24f, look);
             int waves = ArtUpgrades.SplitWaves;
+            Slot slot = cur; // 돌아올 때쯤 다른 칸을 쓰고 있을 수 있음
             var shared = new HashSet<IDamageable>(); // 갈래끼리는 한 적을 한 번만 벰
             for (int i = 0; i < waves; i++)
             {
@@ -435,7 +506,7 @@ public class PlayerSteal : MonoBehaviour
                 {
                     owner = gameObject, origin = origin + dir * 0.8f, direction = dir, roll = middle ? roll : -roll, groundY = transform.position.y,
                     range = WaveRange, width = WaveWidth * ArtUpgrades.GreatWidth * (middle ? 1f : 0.75f), damage = damage, posture = 25f, speed = 24f,
-                    back = middle ? ArtUpgrades.ReturnDamage : 0f, caught = OnCaught, look = look, hit = shared
+                    back = middle ? ArtUpgrades.ReturnDamage : 0f, caught = () => OnCaught(slot), look = look, hit = shared
                 });
             }
             if (followCamera != null) followCamera.Shake(0.16f, 0.2f);
@@ -443,9 +514,9 @@ public class PlayerSteal : MonoBehaviour
         if (timer >= WaveAt + WaveRecovery) End(true);
     }
 
-    void OnCaught() // 회귀 검기: 돌아온 검기를 받으면 다음 검기가 빨라짐
+    void OnCaught(Slot slot) // 회귀 검기: 돌아온 검기를 받으면 다음 검기가 빨라짐
     {
-        readyAt -= cooldown * ArtUpgrades.ReturnRefund;
+        slot.readyAt -= slot.cooldown * ArtUpgrades.ReturnRefund;
         if (followCamera != null) followCamera.Shake(0.08f, 0.1f);
     }
 
@@ -525,6 +596,7 @@ public class PlayerSteal : MonoBehaviour
             Weight = AttackWeight.Heavy,
             BreakArmor = true,
             BreakGuard = true,
+            Lightning = bolting,
             Launch = launch,
             HitPoint = col.bounds.center,
             Direction = dir.sqrMagnitude > 0.01f ? dir : direction

@@ -54,6 +54,17 @@ public class TrainingMode : MonoBehaviour
         lastHealth = health.Health;
     }
 
+    // F4: 산문 숲(탐색 지역)으로. 연습장의 전부 해금은 가져가지 않고 본편 진행으로 들어감 (타이틀에서 바로 왔으면 저장본을 불러옴)
+    void Update()
+    {
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb == null || !kb.f4Key.wasPressedThisFrame || kb.altKey.isPressed || DuelRules || !HasForest || GamePause.IsPaused || SceneTransition.Busy) return;
+        if (!RunState.HasProgress) SaveGame.Load();
+        SceneTransition.Load(ForestMap.SceneName, true, null, true);
+    }
+
+    static bool HasForest => Application.CanStreamedLevelBeLoaded(ForestMap.SceneName);
+
     void LateUpdate()
     {
         if (DuelRules) return; // [변경] 보스 1:1 중엔 실전처럼
@@ -77,7 +88,8 @@ public class TrainingMode : MonoBehaviour
     void BuildHint()
     {
         Canvas canvas = UIKit.CreateCanvas(transform, "TrainingHint", 20);
-        string duel = bossPrefab != null ? "  ·  F5 보스 1:1" + (HasArena ? "  ·  F7 기술 강탈" : "") : ""; // [변경]
+        string duel = bossPrefab != null ? "  ·  F5 보스 1:1" + (HasArena ? "  ·  F7 강적 사냥  ·  I 장비창" : "") : ""; // [변경]
+        if (HasForest) duel += "  ·  F4 산문 숲";
         Text t = UIKit.Text(canvas.transform, "연습장  ·  스킬 전부 해금  ·  뇌기 · 궁극기 무한" + duel + "  ·  ESC → QUIT GAME → Main Menu",
             font, 20, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleLeft);
         UIKit.Place(t.rectTransform, 40f, 40f, 1200f, 30f);

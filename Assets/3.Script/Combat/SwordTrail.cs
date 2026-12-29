@@ -40,6 +40,7 @@ public class SwordTrail : MonoBehaviour
 
     public bool Emitting => emitting;
     public Vector3 Tip { get { GetBladeEnds(out _, out Vector3 tip); return tip; } } // 칼끝 (강림 검기가 나가는 각도를 잼)
+    public Vector3 Hilt { get { GetBladeEnds(out Vector3 hilt, out _); return hilt; } } // 칼날이 시작되는 곳
 
     void Awake()
     {
@@ -83,7 +84,7 @@ public class SwordTrail : MonoBehaviour
 
         while (samples.Count > 0 && clock - samples[0].Time > Life) samples.RemoveAt(0); // [변경]
         BuildMesh();
-        sheet.palette = thunder != null && thunder.Enchanted ? StealFx.Gold : StealFx.Blue;
+        sheet.palette = thunder != null && thunder.Enchanted ? StealFx.Gold : thunder != null ? Gear.Thunder : StealFx.Blue; // 흑뢰를 들면 검붉게 (적의 칼은 그대로)
         sheet.Apply();
     }
 

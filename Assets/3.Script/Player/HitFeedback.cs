@@ -62,6 +62,7 @@ public class HitFeedback : MonoBehaviour
 
     [SerializeField] LightningBoltStyle playerSparkStyle = DefaultPlayerSparkStyle();
 
+    PlayerCombat combat;
     LightningBoltPrefabScriptBase sparkBolt;
 
     LightningBoltPrefabScriptBase playerSparkBolt;
@@ -80,6 +81,7 @@ public class HitFeedback : MonoBehaviour
         if (kanpa == null) kanpa = GetComponent<PlayerKanpa>();
         if (health == null) health = GetComponent<PlayerHealth>();
         if (skill == null) skill = GetComponent<PlayerSkill>();
+        combat = GetComponent<PlayerCombat>();
         if (followCamera == null) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
 
         // 번개 오브젝트는 종류별로 하나씩 만들어 두고 Trigger만 반복 (UseGameTime=false라 히트스톱 중에도 정상 속도로 보임)
@@ -126,8 +128,10 @@ public class HitFeedback : MonoBehaviour
         if (UsePrefab) Spawn(s.effect, info.HitPoint, Quaternion.LookRotation(-dir, Vector3.up), s.effectScale);
         // 맞은 면에서 공격자 쪽(카메라 쪽)으로 튀어야 잘 보임 → -dir 방향으로 분사
         if (UseSparks) Sparks(sparkBolt, info.HitPoint, -dir, s.sparkCount, s.sparkRadius, s.streakLength, dir);
-        Shake(s.shake, s.shakeTime);
-        HitStop(s.hitStop);
+        // 묵직한 공격(△ · 마무리 타)은 멈춤과 흔들림을 더함
+        bool heavy = combat != null && combat.CurrentAttack != null && combat.CurrentAttack.Bite > 0f;
+        Shake(heavy ? s.shake + 0.03f : s.shake, heavy ? s.shakeTime + 0.04f : s.shakeTime);
+        HitStop(heavy ? s.hitStop + 0.03f : s.hitStop);
     }
 
     // [변경] 방패에 막힘: 약공격 설정의 불꽃을 공격자 쪽으로 튀기고, 히트스톱은 조금 길게 (딱 막히는 느낌)

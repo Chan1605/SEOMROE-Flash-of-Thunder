@@ -14,6 +14,8 @@ public class PlayerLocomotion : MonoBehaviour
     static readonly int MoveXHash = Animator.StringToHash("MoveX");
     static readonly int MoveZHash = Animator.StringToHash("MoveZ");
     static readonly int TurnHash = Animator.StringToHash("Turn");
+    static readonly int StopHash = Animator.StringToHash("Move_Stop"), StopFastHash = Animator.StringToHash("StopFast"); // PlayerMotionSetup
+    static readonly int QuickTurnHash = Animator.StringToHash("Quick_Turn"), TurnSideHash = Animator.StringToHash("TurnSide");
 
     [Header("Input")]
     [SerializeField] InputActionReference moveAction;
@@ -70,7 +72,18 @@ public class PlayerLocomotion : MonoBehaviour
     [SerializeField] float strafeSpeed = 3.6f;
     [SerializeField] float strafeTurnSmoothTime = 0.08f;
 
+    // 멈춤 · 뒤로 꺾기: 몸에 실린 무게가 보이게. 다시 움직이거나 공격하면 바로 끊김
+    [Header("Weight")]
+    [SerializeField] float stopMinSpeed = 3.8f;      // 이보다 빠르게 가다 놓으면 버티며 서는 모션
+    [SerializeField] float sprintDeceleration = 24f; // 질주하다 놓았을 때 (더 길게 미끄러짐)
+    [SerializeField] float quickTurnTime = 0.44f;
+    [SerializeField] float quickTurnAngle = 130f;
+
     CharacterController controller;
+    bool hasMotionStates, stopping;
+    float idleInputTime, releaseSpeed;
+    float turnClock = -1f, turnFromYaw, turnDelta, turnFromSpeed;
+    Vector3 turnFromHeading;
     float currentSpeed;
     float turnVelocity;
     float verticalVelocity;
@@ -82,6 +95,8 @@ public class PlayerLocomotion : MonoBehaviour
     Vector3 moveHeading = Vector3.forward; // 실제로 움직이는 방향 (락온 중엔 바라보는 방향과 다름)
 
     public float CurrentSpeed => currentSpeed;
+    public float TurnRate => turnVelocity;
+    public event System.Action<float> Landed; // 떨어지던 속도
     public bool MovementLocked { get; set; }
     // 경사·계단에서 isGrounded가 잠깐 끊겨도 공중으로 치지 않도록 airborneDelay만큼 여유를 둠
     public bool IsGrounded => airTime < airborneDelay;
@@ -105,6 +120,8 @@ public class PlayerLocomotion : MonoBehaviour
         // RM 클립을 제자리 재생시키고 이동은 CharacterController가 담당
         if (animator != null) animator.applyRootMotion = false;
         hasDirectionParams = HasParameter(MoveXHash) && HasParameter(MoveZHash) && HasParameter(TurnHash); // 셋업 전이면 건너뜀
+        hasMotionStates = HasParameter(StopFastHash) && HasParameter(TurnSideHash);
+        if (hasMotionStates && animator.isHuman) animator.gameObject.AddComponent<PlayerBodyMotion>().Init(this);
     }
 
     void OnEnable()
@@ -130,7 +147,12 @@ public class PlayerLocomotion : MonoBehaviour
         {
             currentSpeed = 0f;
             turnVelocity = 0f; // 잠금 전 회전 속도가 남아 풀린 직후 휙 도는 것 방지
+            stopping = false;
+            turnClock = -1f;
+            idleInputTime = 0f;
+            releaseSpeed = 0f;
         }
+        else if (turnClock >= 0f || StartsQuickTurn(moveDir, sprint)) QuickTurn(dt, moveDir, sprint);
         else
         {
             float targetSpeed = moveDir.sqrMagnitude > 0.0001f ? TargetSpeed(Mathf.Clamp01(input.magnitude), sprint) : 0f;
@@ -164,7 +186,8 @@ public class PlayerLocomotion : MonoBehaviour
             }
             if (!strafing) moveHeading = transform.forward;
 
-            float rate = targetSpeed > currentSpeed ? acceleration : deceleration;
+            UpdateStop(dt, moveDir, strafing);
+            float rate = targetSpeed > currentSpeed ? acceleration : stopping && releaseSpeed > moveSpeed + 0.5f ? sprintDeceleration : deceleration;
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * dt);
         }
 
@@ -184,6 +207,75 @@ public class PlayerLocomotion : MonoBehaviour
         UpdateAirState(dt, wasGrounded);
         UpdateDoubleJumpTail();
         UpdateAnimator(dt);
+    }
+
+    // ===== 멈춤 =====
+    // 키보드로 방향을 바꾸면 입력이 한두 프레임 비므로 잠깐 기다렸다가 멈춤 모션으로
+    void UpdateStop(float dt, Vector3 moveDir, bool strafing)
+    {
+        if (moveDir.sqrMagnitude > 0.0001f)
+        {
+            idleInputTime = 0f;
+            releaseSpeed = currentSpeed;
+            if (!stopping) return;
+            stopping = false;
+            if (InState(StopHash)) animator.CrossFadeInFixedTime(LocomotionHash, 0.12f, 0, 0f);
+            return;
+        }
+        idleInputTime += dt;
+        if (stopping || !hasMotionStates || strafing || !IsGrounded || releaseSpeed < stopMinSpeed || idleInputTime < 0.04f || currentSpeed <= 0f) return;
+        if (!InState(LocomotionHash) && !InState(QuickTurnHash)) return;
+        stopping = true;
+        animator.SetFloat(StopFastHash, Mathf.InverseLerp(moveSpeed, sprintSpeed - 0.5f, releaseSpeed));
+        animator.CrossFadeInFixedTime(StopHash, 0.09f, 0, 0.03f);
+    }
+
+    // ===== 뒤로 꺾기 =====
+    bool StartsQuickTurn(Vector3 moveDir, bool sprint)
+    {
+        if (!hasMotionStates || !sprint || StrafeTarget != null || !IsGrounded || moveDir.sqrMagnitude < 0.0001f) return false;
+        if (currentSpeed < 4f || Mathf.Max(currentSpeed, releaseSpeed) < moveSpeed + 1.2f) return false; // 키를 바꿔 누르는 사이 조금 느려진 것까지
+        if (Vector3.Angle(transform.forward, moveDir) < quickTurnAngle || !(InState(LocomotionHash) || InState(StopHash))) return false;
+
+        turnClock = 0f;
+        stopping = false;
+        turnFromYaw = transform.eulerAngles.y;
+        turnDelta = Mathf.DeltaAngle(turnFromYaw, Mathf.Atan2(moveDir.x, moveDir.z) * Mathf.Rad2Deg);
+        turnFromSpeed = currentSpeed;
+        turnFromHeading = moveHeading;
+        turnVelocity = 0f;
+        animator.SetFloat(TurnSideHash, turnDelta < 0f ? -1f : 1f);
+        animator.CrossFadeInFixedTime(QuickTurnHash, 0.05f, 0, 0f);
+        return true;
+    }
+
+    // 앞발로 버티며(원래 방향으로 줄어듦) 몸을 돌리고, 돌아선 쪽으로 박차고 나감. 구간은 클립의 몸 방향에 맞춤
+    void QuickTurn(float dt, Vector3 moveDir, bool sprint)
+    {
+        turnClock += dt / quickTurnTime;
+        float yaw = turnFromYaw + turnDelta * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.62f, turnClock));
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        if (turnClock < 0.36f)
+        {
+            moveHeading = turnFromHeading;
+            currentSpeed = Mathf.Lerp(turnFromSpeed, 0f, turnClock / 0.36f);
+        }
+        else
+        {
+            moveHeading = Quaternion.Euler(0f, turnFromYaw + turnDelta, 0f) * Vector3.forward;
+            currentSpeed = Mathf.Lerp(0f, sprint ? sprintSpeed : moveSpeed, Mathf.InverseLerp(0.36f, 1f, turnClock));
+        }
+        releaseSpeed = currentSpeed;
+        bool letGo = moveDir.sqrMagnitude < 0.0001f && turnClock > 0.62f;
+        if (turnClock < 1f && !letGo) return;
+        turnClock = -1f;
+        animator.SetFloat(MoveBlendHash, SpeedToBlend(currentSpeed));
+    }
+
+    bool InState(int hash)
+    {
+        if (animator.IsInTransition(0)) return animator.GetNextAnimatorStateInfo(0).shortNameHash == hash;
+        return animator.GetCurrentAnimatorStateInfo(0).shortNameHash == hash;
     }
 
     // 이단 점프 회전이 끝나 갈 때 1단 점프의 공중 자세로 이어 붙임 (컨트롤러의 Jump_Loop 전환보다 먼저 실행)
@@ -215,6 +307,8 @@ public class PlayerLocomotion : MonoBehaviour
     void Jump()
     {
         lastJumpPress = float.NegativeInfinity;
+        stopping = false;
+        turnClock = -1f;
         verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
         airTime = airborneDelay;
         airAnim = true;
@@ -257,6 +351,7 @@ public class PlayerLocomotion : MonoBehaviour
 
     void Land()
     {
+        Landed?.Invoke(-verticalVelocity);
         if (!airAnim) return;
         airAnim = false;
 

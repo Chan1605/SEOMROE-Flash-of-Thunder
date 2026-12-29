@@ -4,8 +4,9 @@ using UnityEngine;
 // Exit하면 2초에 걸쳐 원래 값으로 (즉시 = 연습장 재시작 · 비활성화). 원래 값은 Enter 때 저장
 public class BossPhaseFx : MonoBehaviour
 {
-    static readonly Color FogTint = new Color(0.28f, 0.07f, 0.08f);
-    static readonly Color AuraColor = new Color(1f, 0.3f, 0.35f);
+    Color FogTint => gold ? new Color(0.1f, 0.08f, 0.04f) : new Color(0.28f, 0.07f, 0.08f);
+    Color AuraColor => gold ? new Color(1f, 0.78f, 0.35f) : new Color(1f, 0.3f, 0.35f);
+    bool gold; // 철벽 강우
 
     Transform blade;
     Light aura, sun;
@@ -14,7 +15,11 @@ public class BossPhaseFx : MonoBehaviour
     Color fog0, ambient0;
     float ambientIntensity0, sun0;
 
-    public void Init(Transform bladeTransform) => blade = bladeTransform;
+    public void Init(Transform bladeTransform, bool golden = false)
+    {
+        blade = bladeTransform;
+        gold = golden;
+    }
 
     public void Enter()
     {
@@ -68,7 +73,8 @@ public class BossPhaseFx : MonoBehaviour
         {
             nextArc = Time.time + Random.Range(0.5f, 1.1f);
             Vector3 p = blade.position;
-            ThunderBolt3D.StrikeDark(p, p + Random.onUnitSphere * 0.9f, 0.25f, 0); // [변경] 검붉은 번개
+            if (gold) ThunderBolt3D.StrikeGold(p, p + Random.onUnitSphere * 0.9f, 0.25f, 0);
+            else ThunderBolt3D.StrikeDark(p, p + Random.onUnitSphere * 0.9f, 0.25f, 0); // [변경] 검붉은 번개
         }
     }
 

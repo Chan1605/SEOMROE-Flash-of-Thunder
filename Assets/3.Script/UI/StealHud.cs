@@ -3,23 +3,29 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // 기술 강탈 화면: 빼앗은 기술 아이콘 하나(E) + 빼앗을 수 있는 적 머리 위 표시. PlayerSteal이 같이 붙임
+//  도둑까마귀(Gear)를 들면 E 왼쪽에 두 번째 칸(T)
 //  처형할 수 있게 되면 표시가 금빛으로 커짐
 //  본편 안내 문구는 처음 두 번만: 빼앗을 적을 처음 만났을 때 · 처음 빼앗았을 때
 public class StealHud : MonoBehaviour
 {
-    const float PipW = 22f, SlotSize = 92f, SlotX = 1540f, SlotY = 970f, MarkSize = 34f, MarkRange = 26f;
+    const float PipW = 22f, SlotSize = 92f, SlotX = 1540f, SlotX2 = 1428f, SlotY = 970f, MarkSize = 34f, MarkRange = 26f;
     const string MetKey = "Steal.HintMet", TookKey = "Steal.HintTook";
     static readonly Color ArtColor = new Color(1f, 0.45f, 0.32f);
     static readonly Color Good = new Color(1f, 0.86f, 0.4f);
 
     PlayerSteal steal;
     Canvas canvas;
-    CanvasGroup group;
-    RectTransform slot, shade;
-    Image frame, icon;
-    readonly Image[] pips = new Image[3]; // 이 기술의 강화 셋: 빈 칸 · Ⅰ 붉음 · Ⅱ 금빛
+    class SlotView
+    {
+        public CanvasGroup group;
+        public RectTransform slot, shade;
+        public Image frame, icon;
+        public readonly Image[] pips = new Image[3]; // 이 기술의 강화 셋: 빈 칸 · Ⅰ 붉음 · Ⅱ 금빛
+        public float punch;
+    }
+    readonly SlotView[] views = new SlotView[PlayerSteal.MaxSlots];
     Text hint;
-    float punch, hintUntil;
+    float hintUntil;
     bool hints, met, took;
     readonly List<Image> marks = new List<Image>();
     Camera cam;
@@ -43,7 +49,8 @@ public class StealHud : MonoBehaviour
 
     void OnStolen(StolenArt art)
     {
-        punch = 1f;
+        for (int i = 0; i < views.Length; i++)
+            if (views[i] != null && steal.ArtIn(i) == art) views[i].punch = 1f;
         if (hints && !took) Hint(ref took, TookKey, "E로 빼앗은 기술을 쓴다  ·  쓰러지면 잃는다");
     }
 
@@ -59,62 +66,78 @@ public class StealHud : MonoBehaviour
     {
         canvas = UIKit.CreateCanvas(transform, "StealCanvas", 20);
         canvas.transform.SetParent(null, false); // 플레이어 크기 · 회전과 무관하게
-        var root = new GameObject("Slot", typeof(RectTransform), typeof(CanvasGroup));
-        root.transform.SetParent(canvas.transform, false);
-        slot = (RectTransform)root.transform;
-        UIKit.Place(slot, SlotX, SlotY, SlotSize, SlotSize);
-        slot.pivot = new Vector2(0.5f, 0.5f);
-        slot.anchoredPosition = new Vector2(SlotX + SlotSize * 0.5f, -SlotY);
-        group = root.GetComponent<CanvasGroup>();
-        group.alpha = 0f;
-        group.blocksRaycasts = false;
-
-        Image back = UIKit.Image(slot, null, new Color(0.05f, 0.02f, 0.03f, 0.8f));
-        UIKit.Stretch(back.rectTransform);
-        icon = UIKit.Image(slot, null, Color.white);
-        UIKit.Place(icon.rectTransform, 12f, SlotSize * 0.5f, SlotSize - 24f, SlotSize - 24f);
-        shade = UIKit.Image(slot, null, new Color(0f, 0f, 0f, 0.72f)).rectTransform; // 재사용 대기: 위에서 아래로 걷힘
-        frame = UIKit.Image(slot, UIKit.RoundRect((int)SlotSize, (int)SlotSize, 6f, 3f), ArtColor);
-        UIKit.Stretch(frame.rectTransform);
-        for (int i = 0; i < pips.Length; i++)
-        {
-            pips[i] = UIKit.Image(slot, null, Color.clear);
-            UIKit.Place(pips[i].rectTransform, 8f + i * (PipW + 5f), -9f, PipW, 6f);
-        }
-        Text key = UIKit.Text(slot, "E", font, 24, Good, TextAnchor.MiddleCenter);
-        UIKit.Place(key.rectTransform, 0f, SlotSize + 16f, SlotSize, 30f);
-        key.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1.5f, -1.5f);
+        views[0] = BuildSlot(font, SlotX, "E");
+        views[1] = BuildSlot(font, SlotX2, "T");
 
         hint = UIKit.Text(canvas.transform, "", font, 28, Color.white, TextAnchor.MiddleCenter);
         UIKit.Place(hint.rectTransform, 0f, 760f, 1920f, 40f);
         hint.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);
     }
 
+    SlotView BuildSlot(Font font, float x, string keyName)
+    {
+        var view = new SlotView();
+        var root = new GameObject("Slot_" + keyName, typeof(RectTransform), typeof(CanvasGroup));
+        root.transform.SetParent(canvas.transform, false);
+        RectTransform slot = view.slot = (RectTransform)root.transform;
+        UIKit.Place(slot, x, SlotY, SlotSize, SlotSize);
+        slot.pivot = new Vector2(0.5f, 0.5f);
+        slot.anchoredPosition = new Vector2(x + SlotSize * 0.5f, -SlotY);
+        view.group = root.GetComponent<CanvasGroup>();
+        view.group.alpha = 0f;
+        view.group.blocksRaycasts = false;
+
+        Image back = UIKit.Image(slot, null, new Color(0.05f, 0.02f, 0.03f, 0.8f));
+        UIKit.Stretch(back.rectTransform);
+        view.icon = UIKit.Image(slot, null, Color.white);
+        UIKit.Place(view.icon.rectTransform, 12f, SlotSize * 0.5f, SlotSize - 24f, SlotSize - 24f);
+        view.shade = UIKit.Image(slot, null, new Color(0f, 0f, 0f, 0.72f)).rectTransform; // 재사용 대기: 위에서 아래로 걷힘
+        view.frame = UIKit.Image(slot, UIKit.RoundRect((int)SlotSize, (int)SlotSize, 6f, 3f), ArtColor);
+        UIKit.Stretch(view.frame.rectTransform);
+        for (int i = 0; i < view.pips.Length; i++)
+        {
+            view.pips[i] = UIKit.Image(slot, null, Color.clear);
+            UIKit.Place(view.pips[i].rectTransform, 8f + i * (PipW + 5f), -9f, PipW, 6f);
+        }
+        Text key = UIKit.Text(slot, keyName, font, 24, Good, TextAnchor.MiddleCenter);
+        UIKit.Place(key.rectTransform, 0f, SlotSize + 16f, SlotSize, 30f);
+        key.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1.5f, -1.5f);
+        return view;
+    }
+
     void LateUpdate()
     {
-        if (group == null) return;
+        if (hint == null) return;
         float dt = Time.unscaledDeltaTime;
         hint.color = new Color(1f, 1f, 1f, Mathf.Clamp01((hintUntil - Time.unscaledTime) * 2f));
 
-        StolenArt art = steal.Art;
-        group.alpha = Mathf.MoveTowards(group.alpha, art != StolenArt.None ? 1f : 0f, dt * 5f);
-        if (art != StolenArt.None) icon.sprite = StealIcons.Get(art);
-        punch = Mathf.MoveTowards(punch, 0f, dt * 2.2f);
-        slot.localScale = Vector3.one * (1f + 0.7f * punch * punch);
-        float wait = steal.Cooldown01;
-        UIKit.Place(shade, 0f, SlotSize * wait * 0.5f, SlotSize, SlotSize * wait);
-        bool chain = steal.ChainReady; // 연속 돌진을 이어 쓸 수 있는 동안은 금빛으로 깜빡임
-        if (chain) UIKit.Place(shade, 0f, 0f, SlotSize, 0f);
-        frame.color = chain ? Color.Lerp(Good, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 22f)) : wait > 0f ? new Color(0.5f, 0.45f, 0.45f) : ArtColor;
+        for (int i = 0; i < views.Length; i++) UpdateSlot(views[i], i, dt);
+        UpdateMarks();
+    }
+
+    void UpdateSlot(SlotView view, int index, float dt)
+    {
+        StolenArt art = steal.ArtIn(index);
+        bool empty = art == StolenArt.None;
+        bool reserved = index > 0 && index < steal.SlotCount; // 도둑까마귀의 둘째 칸은 비어 있어도 흐리게 보여 줌
+        view.group.alpha = Mathf.MoveTowards(view.group.alpha, !empty ? 1f : reserved ? 0.4f : 0f, dt * 5f);
+        if (!empty) view.icon.sprite = StealIcons.Get(art);
+        view.icon.enabled = !empty || !reserved;
+        view.punch = Mathf.MoveTowards(view.punch, 0f, dt * 2.2f);
+        view.slot.localScale = Vector3.one * (1f + 0.7f * view.punch * view.punch);
+        float wait = steal.Cooldown01(index);
+        UIKit.Place(view.shade, 0f, SlotSize * wait * 0.5f, SlotSize, SlotSize * wait);
+        bool chain = steal.ChainReady(index); // 연속 돌진을 이어 쓸 수 있는 동안은 금빛으로 깜빡임
+        if (chain) UIKit.Place(view.shade, 0f, 0f, SlotSize, 0f);
+        view.frame.color = chain ? Color.Lerp(Good, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 22f)) : wait > 0f ? new Color(0.5f, 0.45f, 0.45f) : ArtColor;
         int pip = 0;
         foreach (ArtUpgrades.Def d in ArtUpgrades.All)
         {
             if (d.art != art) continue;
             int level = ArtUpgrades.Level(d.id);
-            pips[pip++].color = level >= 2 ? Good : level == 1 ? ArtColor : new Color(1f, 1f, 1f, 0.16f);
+            view.pips[pip++].color = level >= 2 ? Good : level == 1 ? ArtColor : new Color(1f, 1f, 1f, 0.16f);
         }
-
-        UpdateMarks();
+        for (; pip < view.pips.Length; pip++) view.pips[pip].color = Color.clear;
     }
 
     void UpdateMarks()
@@ -123,7 +146,7 @@ public class StealHud : MonoBehaviour
         int used = 0;
         if (steal.enabled && cam != null)
         {
-            var parent = (RectTransform)slot.parent;
+            var parent = (RectTransform)canvas.transform;
             foreach (EnemySwordsman e in EnemySwordsman.Alive)
             {
                 if (e == null || !e.CanBeTargeted || e.Art == StolenArt.None) continue;
@@ -148,9 +171,12 @@ public class StealHud : MonoBehaviour
 public static class StealIcons
 {
     const int Size = 96;
-    static Sprite charge, wave, guard;
+    static Sprite charge, wave, guard, dart, blink, storm;
 
-    public static Sprite Get(StolenArt art) => art == StolenArt.Charge
+    public static Sprite Get(StolenArt art) => art == StolenArt.Arrow ? dart != null ? dart : dart = Draw(DartShape)
+        : art == StolenArt.Blink ? blink != null ? blink : blink = Draw(BlinkShape)
+        : art == StolenArt.Storm ? storm != null ? storm : storm = Draw(StormShape)
+        : art == StolenArt.Charge
         ? charge != null ? charge : charge = Draw(ChargeShape)
         : art == StolenArt.Guard ? guard != null ? guard : guard = Draw(GuardShape)
         : wave != null ? wave : wave = Draw(WaveShape);
@@ -218,6 +244,44 @@ public static class StealIcons
         float outer = 0.85f - new Vector2(u + 0.1f, v).magnitude;
         float inner = new Vector2(u + 0.42f, v).magnitude - 0.8f;
         return Mathf.Min(outer, inner);
+    }
+
+    // 비스듬히 나란한 화살 셋
+    static float DartShape(float x, float y)
+    {
+        const float r = 0.7071f;
+        float best = -1f;
+        for (int i = -1; i <= 1; i++)
+        {
+            float u = (x + y) * r - (i == 0 ? 0.12f : -0.14f), v = (y - x) * r - i * 0.42f; // u = 날아가는 쪽
+            float shaft = Mathf.Min(0.045f - Mathf.Abs(v), Mathf.Min(u + 0.75f, 0.5f - u));
+            float head = Mathf.Min((0.72f - u) * 0.55f - Mathf.Abs(v), u - 0.3f);
+            float tail = Mathf.Min(0.05f - Mathf.Abs(Mathf.Abs(v) - (-u - 0.52f)), Mathf.Min(u + 0.8f, -0.5f - u));
+            best = Mathf.Max(best, Mathf.Max(shaft, Mathf.Max(head, tail)));
+        }
+        return best;
+    }
+
+    // 몸을 가르는 엇갈린 칼자국 둘
+    static float BlinkShape(float x, float y)
+    {
+        float a = Slit(x, y, 0.7f), b = Slit(x, y, -0.7f);
+        float dot = 0.13f - Mathf.Abs(x) - Mathf.Abs(y);
+        return Mathf.Max(Mathf.Max(a, b), dot);
+    }
+
+    static float Slit(float x, float y, float turn)
+    {
+        float u = x * Mathf.Cos(turn) + y * Mathf.Sin(turn), v = -x * Mathf.Sin(turn) + y * Mathf.Cos(turn) + 0.16f * (u * u - 0.35f) * Mathf.Sign(turn);
+        return 0.115f * (1f - u * u / 0.81f) - Mathf.Abs(v);
+    }
+
+    // 번개
+    static float StormShape(float x, float y)
+    {
+        float upper = Mathf.Min(0.19f - Mathf.Abs(x - 0.42f * (y - 0.05f) + 0.02f), Mathf.Min(0.88f - y, y + 0.02f));
+        float lower = Mathf.Min((y + 0.9f) * 0.21f - Mathf.Abs(x - 0.42f * (y + 0.32f) - 0.02f), Mathf.Min(0.14f - y, y + 0.9f));
+        return Mathf.Max(upper, lower);
     }
 
     // 위는 평평하고 아래로 뾰족한 방패 테두리 + 가운데 세로 심

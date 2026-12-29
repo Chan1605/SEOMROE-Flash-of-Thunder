@@ -252,10 +252,10 @@ public partial class PlayerSkill
             case StanceEntry.Enchant:
                 break; // 발도 시간 안에서는 무료 (시간은 열 때 이미 뗌)
             case StanceEntry.Dodge:
-                if (UsesGauge && data.DodgeStanceCost > 0f) thunder.TrySpend(data.DodgeStanceCost); // 기본 무료
+                if (UsesGauge && data.DodgeStanceCost > 0f) Pay(data.DodgeStanceCost); // 기본 무료
                 break;
             default:
-                thunder.TrySpend(data.StanceCost);
+                Pay(data.StanceCost);
                 break;
         }
     }

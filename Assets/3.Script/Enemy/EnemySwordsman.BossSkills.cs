@@ -36,7 +36,7 @@ public partial class EnemySwordsman
         if (sfx == null) sfx = gameObject.AddComponent<BossSfx>();
         phaseFx = GetComponent<BossPhaseFx>();
         if (phaseFx == null) phaseFx = gameObject.AddComponent<BossPhaseFx>();
-        phaseFx.Init(weapon != null ? weapon.transform : transform);
+        phaseFx.Init(weapon != null ? weapon.transform : transform, HasWall);
     }
 
     void BossSound(BossSfx.Cue cue)
@@ -67,14 +67,14 @@ public partial class EnemySwordsman
         phase2 && data.DashCount > 0 && localTime >= dashReady && dist >= data.DashMinDistance && dist <= data.DashMaxDistance;
 
     bool CanBossRain(float dist) =>
-        phase2 && data.RainCount > 0 && localTime >= rainReady && dist >= data.RainMinDistance;
+        phase2 && !HasWall && data.RainCount > 0 && localTime >= rainReady && dist >= data.RainMinDistance;
 
     // ===== 뇌광 연참 =====
     void StartBossDash()
     {
         dashReady = localTime + data.DashCooldown * CooldownScale;
         dashLeft = data.DashCount;
-        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.6f * transform.lossyScale.y, "뇌광 연참!", SkillLabelColor);
+        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.6f * transform.lossyScale.y, HasWall ? "철벽 돌진!" : "뇌광 연참!", HasWall ? StormColor : SkillLabelColor);
         BeginDashWindup(data.DashWindup);
         Log("뇌광 연참");
     }
@@ -153,7 +153,7 @@ public partial class EnemySwordsman
     {
         moveSpeed = 0f;
         IgnorePlayer(false);
-        ThunderBolt3D.StrikeDark(dashFrom + Vector3.up * 1.2f, transform.position + Vector3.up * 1.2f, 0.9f, 3); // [변경] 검붉은 번개 · 지나간 길에 번개
+        BossBolt(dashFrom + Vector3.up * 1.2f, transform.position + Vector3.up * 1.2f, 0.9f, 3); // 보스마다 다른 번개 색 · 지나간 길에 번개
         if (bossCamera != null) bossCamera.Shake(0.12f, 0.15f);
         dashLeft--;
         if (dashLeft > 0)
@@ -223,6 +223,7 @@ public partial class EnemySwordsman
 
     void UpdateBossRain(float dt)
     {
+        if (HasWall) { UpdateStormCall(dt); return; }
         moveSpeed = 0f;
         FaceTarget(dt, 1f);
         while (rainLeft > 0 && stateTime >= nextRainAt)
@@ -286,7 +287,7 @@ public partial class EnemySwordsman
             Vector3 p = roarStrikeIndex == 0 ? c
                 : c + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(4f, 8f);
             Vector2 j = Random.insideUnitCircle * 4f;
-            ThunderBolt3D.StrikeDark(p + new Vector3(j.x, 28f, j.y), p, roarStrikeIndex == 0 ? 1.6f : 1.1f, 3); // [변경] 검붉은 번개
+            BossBolt(p + new Vector3(j.x, 28f, j.y), p, roarStrikeIndex == 0 ? 1.6f : 1.1f, 3); // 보스마다 다른 번개 색
             BossSound(BossSfx.Cue.Thunder);
             if (bossCamera != null) bossCamera.Shake(0.15f, 0.2f);
             roarStrikeIndex++;
@@ -304,8 +305,9 @@ public partial class EnemySwordsman
     {
         EndPhase2Show();
         ClearRain();
+        ResetWall();
         Vector3 c = transform.position;
-        ThunderBolt3D.StrikeDark(c + new Vector3(2f, 30f, -1f), c, 1.8f, 4); // [변경] 검붉은 번개
+        BossBolt(c + new Vector3(2f, 30f, -1f), c, 1.8f, 4); // 보스마다 다른 번개 색
         BossSound(BossSfx.Cue.Death);
         if (bossCamera != null) bossCamera.Shake(0.3f, 0.5f);
         if (phaseFx != null) phaseFx.Exit(false);

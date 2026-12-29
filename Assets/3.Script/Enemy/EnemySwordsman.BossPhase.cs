@@ -81,7 +81,7 @@ public partial class EnemySwordsman
         reviveRose = true;
         reviveRoseAt = stateTime;
         Vector3 c = transform.position;
-        ThunderBolt3D.StrikeDark(c + new Vector3(-1.5f, 28f, 1f), c, 1.8f, 4); // [변경] 검붉은 번개
+        BossBolt(c + new Vector3(-1.5f, 28f, 1f), c, 1.8f, 4); // 보스마다 다른 번개 색
         BossSound(BossSfx.Cue.Thunder);
         if (bossCamera != null) bossCamera.Shake(0.25f, 0.4f);
         if (phaseFx != null) phaseFx.Enter(); // 하늘이 먼저 어두워지기 시작
@@ -194,7 +194,7 @@ public partial class EnemySwordsman
             if (animator.HasState(0, BossIntroHash)) animator.CrossFadeInFixedTime(BossIntroHash, 0.15f, 0, 0f);
             if (introFx != null) introFx.ShowTitle("黑雷", BossName, data.IntroTime + 0.6f);
             Vector3 p = transform.position + transform.right * 3f * s;
-            ThunderBolt3D.StrikeDark(p + Vector3.up * 26f, p, 1.4f, 3); // [변경] 검붉은 번개
+            BossBolt(p + Vector3.up * 26f, p, 1.4f, 3); // 보스마다 다른 번개 색
             BossSound(BossSfx.Cue.Thunder);
             if (bossCamera != null) bossCamera.Shake(0.15f, 0.3f);
         }

@@ -145,7 +145,7 @@ public class RunRecord : MonoBehaviour
     {
         if (Completed || e == null || e.IsTrainer) return;
         Kills++;
-        if (e.IsBoss) Complete();
+        if (e.IsBoss && RegionDirector.Instance == null) Complete(); // 탐색 지역의 보스는 끝이 아님
     }
 
     void Complete()

@@ -46,7 +46,7 @@ public class DashSlashFx : MonoBehaviour
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.0001f) dashDir = dir.normalized;
         Vector3 up = Vector3.up * PathHeight;
-        StealFx.Path(start + up, end + up, PathDraw, PathFade, StealFx.Blue, true);
+        StealFx.Path(start + up, end + up, PathDraw, PathFade, Gear.Thunder, true);
         ThunderBolt3D.Strike(start + up, end + up, 0.45f, 2);
     }
 
@@ -57,7 +57,7 @@ public class DashSlashFx : MonoBehaviour
         Vector3 axis = Quaternion.AngleAxis(SlashTilt * tiltSign, dashDir) * Vector3.Cross(Vector3.up, dashDir);
         axis = Vector3.Lerp(axis, dashDir, 0.35f).normalized;
         live.RemoveAll(s => s.fx == null);
-        live.Add(StealFx.Mark(target + Vector3.up * SlashHeight, axis, SlashLength, SlashTimeout, StealFx.Blue));
+        live.Add(StealFx.Mark(target + Vector3.up * SlashHeight, axis, SlashLength, SlashTimeout, Gear.Thunder));
     }
 
     // 한꺼번에 베이는 순간: 먼저 그은 칼자국부터 하나씩 터짐 (같은 프레임 여러 TargetCut은 한 번만)

@@ -49,6 +49,7 @@ public static class RunState
         charms.Clear();
         charmLevels.Clear();
         Charms.Clear(); // 새 판이면 부적도 비움
+        Progress.Clear();
     }
 
     public static void Capture()
@@ -71,6 +72,7 @@ public static class RunState
         Charms.EndTrial(); // [변경] 시련 도중 떠나면 시련에서 얻은 부적 · 강화는 두고 감
         ArtUpgrades.EndTrial();
         artLevels = ArtUpgrades.Save();
+        Progress.Capture();
         charms.Clear();
         charmLevels.Clear();
         foreach (CharmId id in Charms.Equipped)
@@ -95,6 +97,7 @@ public static class RunState
         ArtUpgrades.Load(artLevels);
         Charms.Clear();
         for (int i = 0; i < charms.Count; i++) Charms.Equip(charms[i], charmLevels[i]);
+        Progress.RestoreGear(); // 연습장에서 갈아입은 장비도 되돌림
     }
 
     // 저장 파일(SaveGame)용: 지금 상태를 JSON으로 / JSON에서 되살림
@@ -113,6 +116,7 @@ public static class RunState
         public int[] charms, charmLevels; // [변경] 예전 저장본엔 없음 → 빈 부적
         public int stolen; // [변경] 예전 저장본엔 없음 → 없음(0)
         public int[] artLevels; // [변경] 예전 저장본엔 없음 → 강화 없음
+        public Progress.Data progress; // 액션RPG 진행. 예전 저장본엔 없음 → 처음부터
     }
 
     public static string ToJson()
@@ -132,6 +136,7 @@ public static class RunState
             charmLevels = charmLevels.ToArray(),
             stolen = (int)Stolen,
             artLevels = artLevels,
+            progress = Progress.Now,
         };
         return JsonUtility.ToJson(s);
     }
@@ -152,6 +157,7 @@ public static class RunState
         UltimateGauge = s.ultimate;
         Stolen = System.Enum.IsDefined(typeof(StolenArt), s.stolen) ? (StolenArt)s.stolen : StolenArt.None;
         artLevels = s.artLevels; // 부적과 같이 RestoreCharms가 끼움
+        Progress.Load(s.progress);
         // [변경] 부적: 여기선 목록만 채움 → 씬을 옮길 때 SceneTransition(keepSnapshot)이 RestoreCharms로 끼움
         if (s.charms != null)
             for (int i = 0; i < s.charms.Length; i++)
@@ -164,6 +170,7 @@ public static class RunState
     }
 
     public static int SavedLevel => hasStats ? level : 1;
+    public static bool HasProgress => hasSkills || hasStats; // 이어받은 진행이 있음 (에디터에서 씬을 바로 켰으면 없음)
 
     // SkillTreeMenu.Awake에서 호출. 복원했으면 true (그땐 Activate로 초기화하지 않음)
     public static bool TryRestoreSkills()
