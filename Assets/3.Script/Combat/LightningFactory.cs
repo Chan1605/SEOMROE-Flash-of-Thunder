@@ -79,6 +79,7 @@ public static class LightningFactory
             prefabScript.StartVariance = Vector3.zero;
             prefabScript.EndVariance = Vector3.zero;
         }
+        go.AddComponent<LightningCameraKeeper>().Init(bolt); // 카메라를 잃고 번개가 영영 안 나오던 문제 방지
         return bolt;
     }
 }
