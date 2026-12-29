@@ -55,6 +55,7 @@
 *.dll filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
 
-# ===== [변경] 바이너리로 저장되는 .asset (지형 · 라이트맵): 줄바꿈 변환을 하면 데이터가 깨짐 =====
+# ===== [변경] 바이너리로 저장되는 .asset (지형 · 길 데이터 · 라이트맵): 줄바꿈 변환을 하면 데이터가 깨짐 =====
 *_Terrain.asset    -text -diff
+*_NavMesh.asset    -text -diff
 LightingData.asset -text -diff

@@ -10,6 +10,7 @@ public class ProgressHud : MonoBehaviour
     Text iron, marks;
     readonly Text[] lines = new Text[6];
     int shownIron, shownMarks;
+    public static float Bottom { get; private set; } // 의뢰 목록이 끝나는 높이 (GearHud 카드가 그 아래에 뜸). 목록이 없으면 0
     float ironPop, markPop;
 
     public void Init(Font font)
@@ -24,7 +25,11 @@ public class ProgressHud : MonoBehaviour
         Refresh();
     }
 
-    void OnDestroy() => Progress.Changed -= Refresh;
+    void OnDestroy()
+    {
+        Progress.Changed -= Refresh;
+        Bottom = 0f;
+    }
 
     static Text Material(Transform root, Font font, Color color, float x)
     {
@@ -57,6 +62,7 @@ public class ProgressHud : MonoBehaviour
             lines[n].text = s == QuestState.Ready ? $"{d.title}  ·  마을에 보고" : Quests.Goal(d);
             lines[n++].color = s == QuestState.Ready ? Ready : Muted;
         }
+        Bottom = n == 0 ? 0f : Top + 25f + n * 30f;
         for (; n < lines.Length; n++) lines[n].text = "";
     }
 

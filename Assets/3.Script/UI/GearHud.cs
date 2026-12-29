@@ -6,7 +6,8 @@ using UnityEngine.UI;
 // 장비 화면 안내 (연습장, StealArena가 붙임): 주운 장비 카드 · G 바로 장착 · I 장비창 · 지금 든 검 이름
 public class GearHud : MonoBehaviour
 {
-    const float CardW = 500f, CardH = 108f, CardGap = 12f, CardX = 1380f, CardY = 330f, ShowTime = 9f;
+    const float CardW = 500f, CardH = 108f, CardGap = 12f, CardX = 1380f, CardY = 330f, ShowTime = 9f, Floor = 770f; // Floor: 여기서부터 아래는 스킬 칸
+    static float CardTop => Mathf.Max(CardY, ProgressHud.Bottom + CardGap + CardH * 0.5f); // 맡은 의뢰가 많으면 목록 아래로 내려감
     static readonly Color Panel = new Color(0.05f, 0.06f, 0.09f, 0.9f);
     static readonly Color Muted = new Color(0.72f, 0.76f, 0.83f);
 
@@ -76,7 +77,7 @@ public class GearHud : MonoBehaviour
         Text text = Label(back.transform, d.text, 19, Color.white, 108f, 71f, CardW - 124f, 56f, TextAnchor.MiddleLeft);
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
         cards.Add(card);
-        while (cards.Count > 4) Remove(0);
+        while (cards.Count > (int)((Floor - CardTop) / (CardH + CardGap)) + 1) Remove(0); // 자리가 모자라면 먼저 주운 것부터 (장비창에는 남음)
     }
 
     void Remove(int index)
@@ -136,11 +137,11 @@ public class GearHud : MonoBehaviour
         bool wearable = false;
         for (int i = 0; i < cards.Count; i++)
         {
-            UIKit.Place(cards[i].rect, CardX + 60f * cards[i].slide * cards[i].slide, CardY + i * (CardH + CardGap), CardW, CardH);
+            UIKit.Place(cards[i].rect, CardX + 60f * cards[i].slide * cards[i].slide, CardTop + i * (CardH + CardGap), CardW, CardH);
             wearable |= !Gear.IsWorn(cards[i].id);
         }
         prompt.text = cards.Count == 0 ? "" : wearable ? "G  바로 장착     I  장비창" : "I  장비창";
-        UIKit.Place(prompt.rectTransform, CardX, CardY + cards.Count * (CardH + CardGap) - CardH * 0.5f + 16f, CardW, 34f);
+        UIKit.Place(prompt.rectTransform, CardX, CardTop + cards.Count * (CardH + CardGap) - CardH * 0.5f + 16f, CardW, 34f);
     }
 
     Text Label(Transform parent, string text, int size, Color color, float x, float y, float w, float h, TextAnchor anchor)

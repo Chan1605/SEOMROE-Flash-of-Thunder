@@ -2,7 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
-// "기록되었습니다" 알림 (오른쪽 아래, 1.6초)
+// "기록되었습니다" 알림 (오른쪽 아래 R 칸 왼쪽, 1.6초)
 public class SaveToast : MonoBehaviour
 {
     static SaveToast current;
@@ -28,7 +28,7 @@ public class SaveToast : MonoBehaviour
         rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
         rt.pivot = new Vector2(1f, 0f);
         rt.sizeDelta = new Vector2(420f, 40f);
-        rt.anchoredPosition = new Vector2(-48f, 130f);
+        rt.anchoredPosition = new Vector2(-190f, 220f); // 장비 카드 안내 줄 · R · 뇌기 칸 사이의 빈자리
         StartCoroutine(Run());
     }
 

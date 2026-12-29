@@ -753,6 +753,7 @@ public class GameHUD : MonoBehaviour
             ZoneArena zone = ZoneArena.Fighting;
             sub.text = zone != null && zone.Endless
                 ? $"시련 {Mathf.Max(0, zone.CurrentWave - 1)}웨이브 돌파 · 최고 {ZoneArena.TrialBest}"
+                : RegionDirector.Instance != null ? "마지막으로 쉰 화톳불에서 다시 일어섭니다"
                 : deathSubDefault + (zone != null ? "  ·  이미 얻은 경험치는 다시 오르지 않습니다" : ""); // [변경]
         }
         if (dead && title != null)

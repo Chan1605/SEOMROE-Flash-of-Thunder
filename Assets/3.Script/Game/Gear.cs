@@ -118,7 +118,7 @@ public static class Gear
             honed = "되갚는 낙뢰가 더 넓고 세게 떨어진다.",
             awakened = "되갚은 낙뢰가 주변 세 명에게 이어진다." },
         new Def { id = GearId.WaveCharm, slot = GearSlot.Charm, name = "섬전 부적", source = "무덤지기 백영  (뇌운 협곡)", color = new Color(0.45f, 0.85f, 1f),
-            effect = GearEffect.SlashWave, text = "△와 연타의 마무리 타를 벨 때마다 번개 검기가 뻗어 나간다. (강림이 아닐 때도)",
+            effect = GearEffect.SlashWave, text = "강공격과 연타의 마무리 타를 벨 때마다 번개 검기가 뻗어 나간다. (강림이 아닐 때도)",
             honed = "검기가 더 멀리, 더 아프게 나간다.",
             awakened = "검기가 세 갈래로 갈라진다." },
     };
