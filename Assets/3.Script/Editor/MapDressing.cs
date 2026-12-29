@@ -94,12 +94,13 @@ public static class MapDressing
     }
 
     // 창호지 · 등불처럼 스스로 빛나는 면 (블룸에 살짝 번짐)
-    static Material Glow(string name, Color color, float intensity)
+    // [변경] 발광 색을 바탕색과 따로 받음. 주변 조명이 이미 비추는 면이라 세기를 올리면 하얗게 날아감 → 0.2 ~ 0.5 정도로 약하게
+    static Material Glow(string name, Color color, Color emission, float intensity)
     {
         Material mat = Lit(name, color, 0.1f);
         mat.EnableKeyword("_EMISSION");
-        mat.SetColor("_EmissionColor", color * intensity);
-        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        mat.SetColor("_EmissionColor", emission * intensity);
+        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // [변경] None이면 URP가 재질을 다시 검사할 때 _EMISSION을 꺼 버림
         EditorUtility.SetDirty(mat);
         return mat;
     }
@@ -119,10 +120,10 @@ public static class MapDressing
             red = Load("Torii_Lacquer"),
             roof = Load("Shrine_Roof"),
             plaster = Lit("Plaster", new Color(0.37f, 0.35f, 0.31f), 0.08f), // [변경] 밝기 절반 (밤 마을에서 흰 벽이 캐릭터보다 튀었음)
-            paper = Glow("Paper_Glow", new Color(1f, 0.78f, 0.5f), 1.6f),
-            paperHouse = Glow("Paper_House", new Color(1f, 0.78f, 0.5f), 0.96f), // [변경] 집 문 · 창 전용 (석등보다 어둡게)
+            paper = Glow("Paper_Glow", new Color(1f, 0.78f, 0.5f), new Color(1f, 0.6f, 0.25f), 0.35f),
+            paperHouse = Glow("Paper_House", new Color(1f, 0.78f, 0.5f), new Color(1f, 0.6f, 0.25f), 0.2f), // [변경] 집 문 · 창 전용 (석등보다 어둡게)
             straw = Lit("Straw_Rope", new Color(0.62f, 0.52f, 0.32f), 0.05f),
-            rune = Glow("Thunder_Rune", new Color(0.55f, 0.62f, 1f), 3f),
+            rune = Glow("Thunder_Rune", new Color(0.55f, 0.62f, 1f), new Color(0.25f, 0.35f, 1f), 0.3f),
             charred = Lit("Charred", new Color(0.07f, 0.065f, 0.06f), 0.15f),
         };
         if (m.stone == null || m.wood == null || m.dark == null)
@@ -686,7 +687,7 @@ public static class MapDressing
         Mats m = LoadMats();
         Material iron = Lit("Iron_Dark", new Color(0.07f, 0.065f, 0.06f), 0.35f);
         iron.SetFloat("_Metallic", 0.75f);
-        Material ember = Glow("Fire_Embers", new Color(1f, 0.38f, 0.1f), 4f);
+        Material ember = Glow("Fire_Embers", new Color(1f, 0.38f, 0.1f), new Color(1f, 0.3f, 0.05f), 0.5f);
 
         GameObject root = PrefabUtility.LoadPrefabContents(ShrinePrefab);
         foreach (string old in new[] { "Base", "Pillar", "Fire", "Roof", "FireLight", "Visual" })
