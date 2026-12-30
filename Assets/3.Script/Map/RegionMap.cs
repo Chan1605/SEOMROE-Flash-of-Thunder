@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 // 탐색형 지역 하나의 배치: 장소 · 길 · 적 무리 · 상자 · 낙뢰 지대. 좌표는 지역 중심 기준 (x 동, y 북)
 //  지형 생성(RegionBuilder)과 진행(RegionDirector) · 지도(RegionMapScreen) · 저장(Progress)이 같은 값을 읽음 → 값만 고치고 다시 생성하면 됨
-//  지역: ForestMap(산문 숲) · GorgeMap(뇌운 협곡). 새 지역은 All 뒤에만 추가 (순서 = 저장 번호)
+//  지역: ForestMap(산문 숲) · GorgeMap(뇌운 협곡) · TempleMap(불 꺼진 절). 새 지역은 All 뒤에만 추가 (순서 = 저장 번호)
 public class RegionMap
 {
     public class Spot
@@ -34,6 +34,7 @@ public class RegionMap
         public float health = 1f, damage = 1f;
         public GearId[] gear = new GearId[0];
         public GearId[] wears; // 입기만 하고 떨어뜨리지는 않는 것
+        public bool scroll; // 처음 베면 기술 비급(강화 하나 고르기)을 줌
         public bool boss; // 지역 보스: 마당에 들어서면 결계가 닫히고 시작
     }
 
@@ -43,6 +44,14 @@ public class RegionMap
         public Vector2 offset;
         public GearId gear; // None이면 스킬 포인트 (marks가 있으면 징표)
         public int iron = 3, marks;
+        public bool scroll; // 스킬 포인트 대신 기술 비급
+    }
+
+    // 어두운 지역의 석등 (DarkLamp). 보스 마당의 것은 처음부터 켜져 있음
+    public class Lamp
+    {
+        public int spot;
+        public Vector2 offset;
     }
 
     // 벼락이 떨어지는 곳. every: 다음 벼락까지 (초)
@@ -78,6 +87,7 @@ public class RegionMap
     public Storm[] storms = new Storm[0];
     public Stone[] stones = new Stone[0];
     public Link[] links = new Link[0];
+    public Lamp[] lamps = new Lamp[0]; // 있으면 어두운 지역 (RegionDark)
     public Vector2 pondCenter;
     public float pondRadius, pondDepth;
     public int shortcutTrail;
@@ -86,9 +96,10 @@ public class RegionMap
     public float health = 1f, damage = 1f; // 이 지역 적의 체력 · 공격력 배율
 
     static RegionMap[] all;
-    public static RegionMap[] All => all ??= new[] { ForestMap.Map, GorgeMap.Map };
+    public static RegionMap[] All => all ??= new[] { ForestMap.Map, GorgeMap.Map, TempleMap.Map };
     public int Index => System.Array.IndexOf(All, this);
     public int BossGroup => System.Array.FindIndex(groups, g => g.boss);
+    public Vector2 LampAt(int i) => spots[lamps[i].spot].at + lamps[i].offset;
 
     public static RegionMap Of(string sceneName) => System.Array.Find(All, m => m.scene == sceneName); // 탐색 지역이 아니면 null
     public static RegionMap Current => Of(SceneManager.GetActiveScene().name);

@@ -214,6 +214,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         UpdateGuard(dt);
         UpdateBoss(dt);
         UpdateVeil(); // 주술사가 입힌 번개 옷
+        UpdateDark(); // 어둠 속의 눈빛
 
         switch (state)
         {
@@ -256,7 +257,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         moveSpeed = 0f;
         if (UpdateTraining(dt)) return; // 허수아비 · 묶인 수련 상대는 제자리로
         if (UpdateRoamIdle(dt)) return; // 지역에 흩어진 무리: 거닐기 · 알아채기 · 제자리로
-        if (alerted || DistanceToTarget() <= data.DetectRange) SetState(State.Chase);
+        if (alerted || DistanceToTarget() <= WakeRange) SetState(State.Chase);
     }
 
     // 사거리 밖이면 다가가고, 사거리 안에서 쿨타임이 끝나면 예고 동작으로 들어감
@@ -414,11 +415,12 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     {
         if (state == State.Dead || vanished) return HitResult.Ignored;
         lastHitDirection = info.Direction; // 쓰러지는 방향
+        if (IsEcho) { Fade(); return HitResult.Hit; } // 등지기의 헛것
         OnRoamHit(); // 맞으면 무리 전체가 알아챔
         if (TryBlock(info)) return HitResult.Blocked; // 방패병 정면 가드 (붕괴 조건이면 가드를 깨고 피해는 그대로)
         if (IsBoss) return BossReceiveDamage(info); // 보스는 경직 없이 체간만 쌓임
         if (VeilTakes(info)) return HitResult.Hit; // 주술사의 번개 옷: 피해가 줄고 휘청이지 않음
-        info = SoftenExecution(ResistKill(info)); // 정예 · 방패병 · 돌격병은 섬뢰일도에, 수문장은 처형에도 즉사하지 않음
+        info = SoftenExecution(ResistKill(Lighten(info))); // 켜진 석등 곁에서는 더 아픔 · 정예 · 방패병 · 돌격병은 섬뢰일도에, 수문장은 처형에도 즉사하지 않음
 
         DamageEvents.Raise(transform.position + Vector3.up * 2f, info); // 데미지 숫자
         health -= info.Damage;
@@ -801,6 +803,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     {
         if (state == State.Dead || !IsParryable) return HitResult.Ignored;
         if (IsBoss) return BossReceiveParry(parrier);
+        if (IsEcho) { Fade(); return HitResult.Countered; }
 
         Vector3 dir = Flat(transform.position - parrier.transform.position);
         EnterStun(true, dir.normalized, data.ParryStunTime);

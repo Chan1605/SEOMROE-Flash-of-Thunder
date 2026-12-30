@@ -61,6 +61,7 @@ public class SlashWave : MonoBehaviour
         float step = speed * Time.deltaTime;
         traveled += step;
         transform.position += direction * step;
+        Darkness.Flash(transform.position, 0.5f);
         float k = Mathf.Clamp01(traveled / range);
         Draw(k);
         HitAlongPath(step, k);

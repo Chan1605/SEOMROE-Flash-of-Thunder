@@ -21,10 +21,17 @@ public class ThunderBolt3D : MonoBehaviour
     float thickness, age, nextShape;
     int used;
 
-    public static void Strike(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) => Get().Begin(sky, ground, thickness, branches, Gear.Thunder);
+    public static void Strike(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2)
+    {
+        Get().Begin(sky, ground, thickness, branches, Gear.Thunder);
+        Darkness.Flash(ground, Mathf.Min(1.2f, thickness)); // 어두운 곳을 밝힘
+    }
     public static void StrikeDark(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) => Get().Begin(sky, ground, thickness * 1.15f, branches, StealFx.Foe);
-    public static void StrikeGold(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2) =>
+    public static void StrikeGold(Vector3 sky, Vector3 ground, float thickness = 1f, int branches = 2)
+    {
         Get().Begin(sky, ground, thickness, branches, Random.value < 0.6f ? StealFx.Gold : StealFx.Blue);
+        Darkness.Flash(ground, Mathf.Min(1.2f, thickness));
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetPool() => pool.Clear();

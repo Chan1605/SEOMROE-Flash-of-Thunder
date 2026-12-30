@@ -59,6 +59,7 @@ public class RegionDirector : MonoBehaviour
     readonly List<Captive> captives = new List<Captive>();
     readonly List<GameObject> herbs = new List<GameObject>();
     RegionMapScreen map;
+    RegionDark dark; // 어두운 지역에만 있음
     PlayerStats stats;
     bool[] found => Progress.Found(land.Index); // 저장되는 값을 바로 씀
     PlayerHealth health;
@@ -70,6 +71,8 @@ public class RegionDirector : MonoBehaviour
     bool dying, doorOpen, bossFight;
 
     public RegionMap Land => land;
+    public RegionDark Dark => dark;
+    public bool BossFight => bossFight;
     public Transform Player => player;
     public bool DoorOpen => doorOpen;
     public Shrine[] Shrines => shrines;
@@ -123,6 +126,8 @@ public class RegionDirector : MonoBehaviour
         PlaceCaptives();
         PlaceHerbs();
         Progress.Visit(land.Index);
+        dark = GetComponent<RegionDark>();
+        if (dark != null) dark.Init(this, player, bands.Exists(b => b.data.boss && !b.leaderDown));
         OpenLinks();
         if (land.rain) gameObject.AddComponent<DungeonWeather>();
         if (land.storms.Length > 0) gameObject.AddComponent<RegionStorm>().Init(land, player);
@@ -198,6 +203,13 @@ public class RegionDirector : MonoBehaviour
         }
     }
 
+    // 석등이 켜져 들킴: 둘레의 무리가 달려듦 (잠든 보스는 빼고)
+    public void Rouse(Vector3 at, float reach)
+    {
+        foreach (Band b in bands)
+            if (!b.pack.Asleep && Vector3.Distance(b.pack.Center, at) <= reach) b.pack.Engage();
+    }
+
     // 멀리 있는 무리는 잠깐 꺼 둠 (숲 너머에서 보이지 않음). 싸우는 중이거나 쫓아오는 무리는 그대로
     const float SleepRange = 72f, WakeRange = 62f;
     float nextRest;
@@ -248,8 +260,10 @@ public class RegionDirector : MonoBehaviour
             int n = 0;
             foreach (GearId id in band.data.gear)
                 if (!Gear.Owns(id)) GearDrop.Spawn(id, at, BossDuel.GroundAt(OnPath(at + side * (n++ == 0 ? 0.9f : -0.9f), at), at.y), player);
+            bool scroll = band.data.scroll && Progress.Kills(land.Index)[band.index] == 1;
+            if (scroll) ArtPicker.Offer(1.6f);
             if (band.data.boss) StartCoroutine(Cleared());
-            else Show($"{Quests.With(band.data.leader, "을", "를")} 베었다", n > 0 ? "지니고 있던 장비를 떨어뜨렸다" : "뇌철과 징표를 남겼다", Good, 3.5f);
+            else Show($"{Quests.With(band.data.leader, "을", "를")} 베었다", n > 0 ? "지니고 있던 장비를 떨어뜨렸다" : scroll ? "품에서 기술 비급이 나왔다" : "뇌철과 징표를 남겼다", Good, 3.5f);
             StartCoroutine(SaveSoon());
         };
     }
@@ -369,6 +383,7 @@ public class RegionDirector : MonoBehaviour
     IEnumerator Cleared()
     {
         yield return new WaitForSeconds(1.2f);
+        if (dark != null) yield return dark.Dawn(player.position);
         bossFight = false;
         OpenLinks();
         foreach (GameObject b in bossBarriers) b.SetActive(false);
@@ -501,6 +516,11 @@ public class RegionDirector : MonoBehaviour
         GearId id = data.gear;
         Vector3 front = chest.transform.position + chest.transform.forward * 1.5f;
         if (id != GearId.None && !Gear.Owns(id)) GearDrop.Spawn(id, chest.Mouth - Vector3.up, BossDuel.GroundAt(front, front.y), player);
+        else if (data.scroll)
+        {
+            Show("기술 비급", "빼앗은 기술 하나를 더 깊이 익힌다", Good, 2f);
+            ArtPicker.Offer(1.1f);
+        }
         else if (data.marks > 0) Show("강적의 징표", $"뇌철 {data.iron}  ·  징표 {data.marks}", Good, 3f);
         else
         {
@@ -545,6 +565,7 @@ public class RegionDirector : MonoBehaviour
         checkpoint = OnPath(player.position, player.position);
         checkpointFacing = player.rotation;
         foreach (Band b in bands) Spawn(b);
+        if (dark != null) dark.ResetYard();
     }
 
     void OnPlayerDied()
@@ -564,6 +585,7 @@ public class RegionDirector : MonoBehaviour
             if (b.leader != null) b.leader.LeaveBossBar();
             Spawn(b);
         }
+        if (dark != null) dark.ResetYard();
         MovePlayer(checkpoint, checkpointFacing);
         health.Revive();
         here = -1;
@@ -612,6 +634,8 @@ public class RegionDirector : MonoBehaviour
         keyBox.gameObject.SetActive(text != null && usable);
     }
 
+    public void Announce(string head, string body, Color color, float seconds) => Show(head, body, color, seconds);
+
     void Show(string head, string body, Color color, float seconds)
     {
         title.text = head;
@@ -627,6 +651,6 @@ public class RegionDirector : MonoBehaviour
         float a = Mathf.Clamp01((messageUntil - Time.unscaledTime) * 1.6f) * Mathf.Clamp01((Time.unscaledTime - messageFrom) * 3f);
         title.color = new Color(title.color.r, title.color.g, title.color.b, a);
         subtitle.color = new Color(Muted.r, Muted.g, Muted.b, a);
-        line.color = new Color(title.color.r, title.color.g, title.color.b, a * 0.6f);
+        line.color = new Color(title.color.r, title.color.g, title.color.b, title.text.Length > 0 ? a * 0.6f : 0f);
     }
 }

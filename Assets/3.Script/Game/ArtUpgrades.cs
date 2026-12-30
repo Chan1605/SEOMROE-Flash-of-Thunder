@@ -5,7 +5,8 @@ using UnityEngine;
 // 빼앗은 기술의 강화: 구역을 깰 때마다 하나 고름 (ArtPicker). 수치만 오르는 게 아니라 기술의 모양이 바뀜
 //  기술마다 세 가지 × 두 단계. 쓰러지면 든 기술은 잃지만 강화는 남음 → 다시 빼앗으면 강해진 채로 씀
 //  효과는 PlayerSteal · StealWave가 Level()을 물어봐서 냄
-public enum ArtUpgrade { Split, Return, Great, Chain, Trail, Quake, Reflect, Rampart, Drain } // 저장 순서: 뒤에만 추가
+public enum ArtUpgrade { Split, Return, Great, Chain, Trail, Quake, Reflect, Rampart, Drain,
+    Volley, Skewer, Blasting, Hops, Echo, Siphon, Branch, Twice, Tempest } // 저장 순서: 뒤에만 추가
 
 public static class ArtUpgrades
 {
@@ -32,6 +33,22 @@ public static class ArtUpgrades
     public static int RampartHits => Pick(ArtUpgrade.Rampart, 0, 1, 2);
     public static float RampartRadius => Pick(ArtUpgrade.Rampart, 0f, 1f, 2f);
     public static float DrainRatio => Pick(ArtUpgrade.Drain, 0f, 0.03f, 0.05f);
+    // 쫓는 화살
+    public static int VolleyDarts => Pick(ArtUpgrade.Volley, 5, 8, 11);
+    public static int SkewerTargets => Pick(ArtUpgrade.Skewer, 0, 1, 2);         // 꿰뚫고 더 쫓아가는 수
+    public static float BlastRadius => Pick(ArtUpgrade.Blasting, 0f, 1.8f, 2.6f);
+    public static float BlastDamage => Pick(ArtUpgrade.Blasting, 0f, 0.25f, 0.4f); // 화살 피해의 비율
+    // 그림자 베기
+    public static int BlinkHops => Pick(ArtUpgrade.Hops, 4, 6, 8);
+    public static float EchoDamage => Pick(ArtUpgrade.Echo, 0f, 0.5f, 0.85f);    // 잔상이 다시 벨 때의 피해 비율
+    public static float SiphonGauge => Pick(ArtUpgrade.Siphon, 0f, 0.35f, 0.6f); // 하나 벨 때마다 차는 뇌기
+    // 낙뢰 부름
+    public static int BranchTargets => Pick(ArtUpgrade.Branch, 0, 1, 2);
+    public const float BranchDamage = 0.4f;
+    public static int StormRounds => Pick(ArtUpgrade.Twice, 1, 2, 3);
+    public const float RoundDamage = 0.5f;                                       // 두 번째부터의 피해 비율
+    public static float TempestRadius => Pick(ArtUpgrade.Tempest, 1f, 1.4f, 1.8f);
+    public static float TempestDamage => Pick(ArtUpgrade.Tempest, 1f, 1.2f, 1.45f);
 
     static T Pick<T>(ArtUpgrade up, T none, T one, T two) => Level(up) >= 2 ? two : Level(up) == 1 ? one : none;
 
@@ -55,6 +72,15 @@ public static class ArtUpgrades
         new Def { id = ArtUpgrade.Reflect, art = StolenArt.Guard, name = "되갚기", desc = new[] { "공격을 받아 낼 때마다\n때린 쪽으로 검기를 되쏜다. (28)", "되쏘는 검기가\n더 넓고 강해진다. (45)" } },
         new Def { id = ArtUpgrade.Rampart, art = StolenArt.Guard, name = "거벽", desc = new[] { "다섯 번까지 받아 내고\n더 넓게 터뜨린다.", "여섯 번까지 받아 내고\n무리 전체를 터뜨린다." } },
         new Def { id = ArtUpgrade.Drain, art = StolenArt.Guard, name = "흡기", desc = new[] { "공격을 받아 낼 때마다\n체력을 3% 회복한다.", "공격을 받아 낼 때마다\n체력을 5% 회복한다." } },
+        new Def { id = ArtUpgrade.Volley, art = StolenArt.Arrow, name = "소나기 화살", desc = new[] { "화살이 여덟 대로 늘어난다.", "화살이 열한 대로 늘어난다." } },
+        new Def { id = ArtUpgrade.Skewer, art = StolenArt.Arrow, name = "꿰뚫는 화살", desc = new[] { "화살이 적을 꿰뚫고\n다음 적을 하나 더 쫓아간다.", "꿰뚫은 화살이\n두 번 더 쫓아간다." } },
+        new Def { id = ArtUpgrade.Blasting, art = StolenArt.Arrow, name = "터지는 화살", desc = new[] { "꽂힌 화살이 터져\n둘레의 적까지 다치게 한다.", "폭발이 더 넓고\n강해진다." } },
+        new Def { id = ArtUpgrade.Hops, art = StolenArt.Blink, name = "여섯 걸음", desc = new[] { "여섯 번까지 옮겨 가며 벤다.", "여덟 번까지 옮겨 가며 벤다." } },
+        new Def { id = ArtUpgrade.Echo, art = StolenArt.Blink, name = "남은 그림자", desc = new[] { "벤 자리에 그림자가 남아\n잠시 뒤 한 번 더 벤다. (50%)", "남은 그림자가\n훨씬 아프게 벤다. (85%)" } },
+        new Def { id = ArtUpgrade.Siphon, art = StolenArt.Blink, name = "뇌기 빨기", desc = new[] { "벨 때마다\n뇌기가 조금씩 찬다. (0.35칸)", "벨 때마다 차는 뇌기가\n더 많아진다. (0.6칸)" } },
+        new Def { id = ArtUpgrade.Branch, art = StolenArt.Storm, name = "번지는 벼락", desc = new[] { "벼락마다 가까운 적\n하나에게 번개가 튄다.", "번개가\n둘에게 튄다." } },
+        new Def { id = ArtUpgrade.Twice, art = StolenArt.Storm, name = "이어치기", desc = new[] { "잠시 뒤 벼락이\n한 차례 더 떨어진다.", "벼락이\n세 차례 떨어진다." } },
+        new Def { id = ArtUpgrade.Tempest, art = StolenArt.Storm, name = "큰 벼락", desc = new[] { "벼락이 1.4배 넓어지고\n피해가 1.2배가 된다.", "벼락이 1.8배 넓어지고\n피해가 1.45배가 된다." } },
     };
 
     public static Def Get(ArtUpgrade id) => All[(int)id];

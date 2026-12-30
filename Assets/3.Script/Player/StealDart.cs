@@ -10,6 +10,8 @@ public class StealDart : MonoBehaviour
     StealFx fx;
     StealFx.Palette look;
     float damage, age;
+    int skewers; // 꿰뚫고 더 쫓아갈 수 있는 수 (강화)
+    readonly System.Collections.Generic.HashSet<IDamageable> pierced = new System.Collections.Generic.HashSet<IDamageable>();
     readonly Collider[] buffer = new Collider[12];
 
     public static void Fire(GameObject owner, Vector3 from, Vector3 direction, EnemySwordsman target, float damage, StealFx.Palette look)
@@ -24,6 +26,7 @@ public class StealDart : MonoBehaviour
         d.owner = owner;
         d.target = target;
         d.damage = damage;
+        d.skewers = ArtUpgrades.SkewerTargets;
         d.look = look;
     }
 
@@ -47,7 +50,7 @@ public class StealDart : MonoBehaviour
             if (owner != null && buffer[i].transform.IsChildOf(owner.transform)) continue;
             IDamageable hit = buffer[i].GetComponentInParent<IDamageable>();
             if (hit == null) { wall |= age > 0.3f; continue; }
-            if (!hit.CanBeTargeted) continue;
+            if (!hit.CanBeTargeted || pierced.Contains(hit)) continue;
             Strike(hit, buffer[i]);
             return;
         }
@@ -66,7 +69,30 @@ public class StealDart : MonoBehaviour
             HitPoint = body.ClosestPoint(transform.position), Direction = dir.normalized
         });
         StealFx.Cut(PlayerSteal.Chest(body), transform.forward, 2.2f, look);
+        if (ArtUpgrades.BlastRadius > 0f) Burst(hit, dir);
+        pierced.Add(hit);
+        if (skewers-- > 0 && (target = Nearest()) != null) { age = Mathf.Min(age, 0.3f); damage *= 0.6f; return; } // 꿰뚫을 때마다 약해짐
         End();
+    }
+
+    // 터지는 화살
+    void Burst(IDamageable first, Vector3 dir)
+    {
+        float radius = ArtUpgrades.BlastRadius;
+        StealFx.Shock(transform.position, radius, 0.7f, look);
+        StealFx.Clash(transform.position, 0.9f, 0.25f, look);
+        foreach (EnemySwordsman e in new System.Collections.Generic.List<EnemySwordsman>(EnemySwordsman.Alive))
+        {
+            if (e == null || !e.CanBeTargeted || (IDamageable)e == first) continue;
+            Vector3 gap = e.transform.position - transform.position;
+            gap.y = 0f;
+            if (gap.magnitude > radius) continue;
+            e.ReceiveDamage(new DamageInfo
+            {
+                Attacker = owner, Damage = damage * ArtUpgrades.BlastDamage, PostureDamage = 6f, Weight = AttackWeight.Heavy,
+                HitPoint = e.transform.position + Vector3.up, Direction = gap.sqrMagnitude > 0.01f ? gap.normalized : dir.normalized
+            });
+        }
     }
 
     EnemySwordsman Nearest()
@@ -75,7 +101,7 @@ public class StealDart : MonoBehaviour
         float near = Reach;
         foreach (EnemySwordsman e in EnemySwordsman.Alive)
         {
-            if (e == null || !e.CanBeTargeted) continue;
+            if (e == null || !e.CanBeTargeted || pierced.Contains(e)) continue;
             float d = Vector3.Distance(e.transform.position, transform.position);
             if (d < near) { near = d; best = e; }
         }

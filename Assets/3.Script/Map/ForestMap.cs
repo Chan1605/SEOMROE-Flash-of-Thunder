@@ -75,6 +75,7 @@ public static class ForestMap
         {
             new Link { spot = BossYard, offset = new Vector2(-10f, 9f), scene = GorgeMap.SceneName, text = "뇌운 협곡으로", afterBoss = true },
             new Link { spot = Gate, offset = new Vector2(6f, -5f), scene = GorgeMap.SceneName, text = "뇌운 협곡으로" },
+            new Link { spot = Gate, offset = new Vector2(-6f, -5f), scene = TempleMap.SceneName, text = "불 꺼진 절로" },
         },
     };
 }

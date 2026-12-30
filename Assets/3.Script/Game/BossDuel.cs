@@ -65,6 +65,7 @@ public class BossDuel : MonoBehaviour
         if (health == null || health.IsDead) return;
         StealArena arena = GetComponent<StealArena>(); // [변경] 기술 강탈 도전 중이면 그쪽을 먼저 끝냄
         if (arena != null) arena.Cancel();
+        GetComponent<DarkYard>()?.Cancel();
         CancelInvoke();
         Clear();
 

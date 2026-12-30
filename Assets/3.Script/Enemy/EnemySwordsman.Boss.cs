@@ -138,6 +138,7 @@ public partial class EnemySwordsman
         ReleaseGrabbedPlayer();
         DestroyTelegraph();
         ResetWall();
+        ResetKeeper();
         InitBossAI(); // 개편 상태(간파 쿨타임 · 패링 적응 · 위험 공격) 초기화
         ResetBossSkills(); // 새 패턴 쿨타임 · 2페이즈 분위기 되돌림 (연습장 재시작)
     }
@@ -151,6 +152,7 @@ public partial class EnemySwordsman
         ReleaseGrabbedPlayer();
         DestroyTelegraph();
         ResetWall();
+        ResetKeeper();
         BossSkillsOnDisable(); // 낙뢰 원 · 분위기 · 연출 카메라 정리
     }
 
@@ -159,6 +161,7 @@ public partial class EnemySwordsman
     {
         if (!IsBoss) return;
         UpdateWall();
+        UpdateKeeper();
         UpdateRadialWaves(); // 팔방 검기 두 번째 고리
         if (postureBroken && state != State.Stun && state != State.Executed)
         {
@@ -209,7 +212,7 @@ public partial class EnemySwordsman
             StartRoar();
             return true;
         }
-        if (TryStormCall()) return true;
+        if (TryStormCall() || TryKeeperMove(dist)) return true;
         if (localTime < attackReadyTime || dist <= data.AttackRange + 1f) return false;
 
         bool canLeap = data.LeapAttack != null && localTime >= leapReadyTime && dist >= data.LeapMinDistance && dist <= data.LeapMaxDistance;
@@ -671,6 +674,8 @@ public partial class EnemySwordsman
     {
         if (reviving || state == State.BossIntro || awaitingIntro) return HitResult.Ignored; // 부활 · 등장 연출 중 · 등장 전엔 무적
         if (WallBlocks(ref info)) return HitResult.Blocked; // 강우의 철벽
+        KeeperFound(info); // 헛것 사이의 진짜를 벰
+        info = Lighten(info);
         if (TryDeflectSkill(info)) return HitResult.Blocked; // 섬뢰일도를 쿨타임마다 튕겨내고 반격
         float max = data.MaxHealth * healthScale;
         float damage = info.Damage;

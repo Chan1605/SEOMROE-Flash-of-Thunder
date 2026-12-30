@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,16 +9,17 @@ using UnityEngine;
 public partial class PlayerSteal
 {
     // 쫓는 화살
-    const int Darts = 5;
+    //  세 기술 모두 강화(ArtUpgrades)로 수와 모양이 바뀜
     const float DartAt = 0.12f, DartGap = 0.055f, DartRecovery = 0.34f, DartDamage = 30f, DartRange = 24f, DartAngle = 75f, VolleyCooldown = 4f;
     // 그림자 베기
-    const int MaxHops = 4;
+    const float EchoAt = 0.42f;
     const float HopTime = 0.13f, HopReach = 9f, HopDamage = 56f, HopPast = 1.5f, BlinkEnd = 0.3f, BlinkCooldown = 5f;
     // 낙뢰 부름
     const int MaxBolts = 6;
+    const float RoundGap = 0.5f, BranchReach = 6.5f;
     const float StormAt = 0.32f, StormGap = 0.07f, StormRecovery = 0.4f, StormReach = 13f, StormRadius = 1.9f, StormDamage = 58f, StormCooldown = 5.5f;
 
-    int shots;
+    int shots, darts;
     readonly List<EnemySwordsman> prey = new List<EnemySwordsman>();
 
     // 가까운 순서로 겨눌 적들. angle 180이면 사방
@@ -39,15 +41,17 @@ public partial class PlayerSteal
     {
         phase = Phase.Volley;
         shots = 0;
-        Hunt(DartRange, DartAngle, Darts);
+        darts = ArtUpgrades.VolleyDarts;
+        Hunt(DartRange, DartAngle, darts);
         animator.CrossFadeInFixedTime(WaveHash, 0.04f, 0, 0f);
     }
 
     void UpdateVolley()
     {
-        while (shots < Darts && timer >= DartAt + shots * DartGap)
+        float gap = DartGap * 5f / darts; // 많아져도 쏘는 시간은 그대로
+        while (shots < darts && timer >= DartAt + shots * gap)
         {
-            float side = (shots - (Darts - 1) * 0.5f) / ((Darts - 1) * 0.5f); // -1 ~ 1
+            float side = (shots - (darts - 1) * 0.5f) / ((darts - 1) * 0.5f); // -1 ~ 1
             Vector3 right = Vector3.Cross(Vector3.up, direction);
             Vector3 from = transform.position + right * side * 1.1f + Vector3.up * (1.9f - 0.45f * side * side) - direction * 0.2f;
             Vector3 dir = (direction + right * side * 0.55f + Vector3.up * 0.28f).normalized;
@@ -55,7 +59,7 @@ public partial class PlayerSteal
             shots++;
             if (followCamera != null) followCamera.Shake(0.05f, 0.08f);
         }
-        if (timer >= DartAt + Darts * DartGap + DartRecovery) End(true);
+        if (timer >= DartAt + darts * gap + DartRecovery) End(true);
     }
 
     // --- 그림자 베기 ---
@@ -63,8 +67,9 @@ public partial class PlayerSteal
     {
         phase = Phase.Blink;
         shots = 0;
-        Hunt(HopReach, 180f, MaxHops);
-        if (prey.Count > 0 && prey.Count < 2) prey.Add(prey[0]); // 혼자 있는 적은 두 번 벰
+        Hunt(HopReach, 180f, ArtUpgrades.BlinkHops);
+        int alone = ArtUpgrades.BlinkHops / 2; // 혼자 있는 적은 두 번 벰 (강화하면 셋 · 넷)
+        while (prey.Count > 0 && prey.Count < alone) prey.Add(prey[prey.Count - (prey.Count > 1 ? 2 : 1)]);
         health.SetInvulnerable(HopTime * Mathf.Max(1, prey.Count) + BlinkEnd + 0.15f);
         controller.enabled = false;
         ShadeFx.Puff(transform.position, 0.6f);
@@ -103,7 +108,12 @@ public partial class PlayerSteal
                 EnemySwordsman e = shots < prey.Count ? prey[shots] : null;
                 Collider body = e != null ? e.GetComponent<Collider>() : null;
                 hits.Clear(); // 혼자 있는 적은 다시 맞음
-                if (body != null && Hit(body, HopDamage, 15f, direction, 0f)) StealFx.Cut(Chest(body), direction, 3.4f, look);
+                if (body != null && Hit(body, HopDamage, 15f, direction, 0f))
+                {
+                    StealFx.Cut(Chest(body), direction, 3.4f, look);
+                    if (ArtUpgrades.SiphonGauge > 0f && TryGetComponent(out PlayerThunder thunder)) thunder.Add(ArtUpgrades.SiphonGauge);
+                    if (ArtUpgrades.EchoDamage > 0f) StartCoroutine(ShadowCut(e, direction, power * ArtUpgrades.EchoDamage, look));
+                }
             }
             if (timer < (shots + 1) * HopTime) return;
             transform.position = to;
@@ -122,6 +132,24 @@ public partial class PlayerSteal
         }
         if (timer >= Mathf.Max(1, prey.Count) * HopTime + BlinkEnd) End(true);
     }
+
+    // 벤 자리에 남은 그림자가 뒤늦게 엇갈려 벰
+    IEnumerator ShadowCut(EnemySwordsman e, Vector3 dir, float strength, StealFx.Palette color)
+    {
+        yield return new WaitForSeconds(EchoAt);
+        if (e == null || !e.CanBeTargeted) yield break;
+        Vector3 chest = e.transform.position + Vector3.up * 1.2f;
+        ShadeFx.Puff(e.transform.position - dir * 0.9f, 0.45f);
+        StealFx.Cut(chest, Vector3.Cross(Vector3.up, dir) + Vector3.up * 0.5f, 3.6f, color);
+        Late(e, HopDamage * strength, 10f, dir, false);
+    }
+
+    // 기술이 끝난 뒤에 들어가는 피해 (남은 그림자 · 번지는 벼락 · 이어치기)
+    void Late(EnemySwordsman e, float damage, float posture, Vector3 dir, bool lightning) => e.ReceiveDamage(new DamageInfo
+    {
+        Attacker = gameObject, Damage = damage * (stats != null ? stats.AttackPower : 1f), PostureDamage = posture, Weight = AttackWeight.Heavy, BreakArmor = true,
+        Lightning = lightning, HitPoint = e.transform.position + Vector3.up * 1.2f, Direction = dir
+    });
 
     // --- 낙뢰 부름 ---
     void StartStorm()
@@ -142,6 +170,7 @@ public partial class PlayerSteal
             animator.CrossFadeInFixedTime(BlastHash, 0.04f, 0, 0f);
         }
         int total = Mathf.Max(1, prey.Count);
+        if (struck && shots == 0 && ArtUpgrades.StormRounds > 1) StartCoroutine(MoreRounds(new List<EnemySwordsman>(prey), power, look));
         while (struck && shots < total && timer >= StormAt + shots * StormGap)
         {
             EnemySwordsman e = shots < prey.Count ? prey[shots] : null;
@@ -156,14 +185,62 @@ public partial class PlayerSteal
         Vector3 ground = StealFx.Ground(at, out Vector3 normal);
         Vector2 j = Random.insideUnitCircle * 3f;
         ThunderBolt3D.StrikeDark(ground + new Vector3(j.x, 28f, j.y), ground, 1.1f, 3);
-        StealFx.Shock(ground, normal, StormRadius + 0.5f, 0.9f, look);
+        float radius = StormRadius * ArtUpgrades.TempestRadius;
+        StealFx.Shock(ground, normal, radius + 0.5f, 0.9f, look);
         bolting = true;
-        int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up * 0.8f, StormRadius, buffer, ~0, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < count; i++) Hit(buffer[i], StormDamage, 30f, Flat(buffer[i].transform.position - transform.position).normalized, 0f); // 한 적은 한 번만
+        int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up * 0.8f, radius, buffer, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++) Hit(buffer[i], StormDamage * ArtUpgrades.TempestDamage, 30f, Flat(buffer[i].transform.position - transform.position).normalized, 0f); // 한 적은 한 번만
         bolting = false;
-        SkyStrike.Announce(ground, StormRadius);
+        BoltAftermath(ground, radius);
+        Spread(ground, power, look);
+    }
+
+    void BoltAftermath(Vector3 ground, float radius)
+    {
+        SkyStrike.Announce(ground, radius);
+        Darkness.Flash(ground);
         AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_0" + Random.Range(1, 4));
         if (clip != null) AudioSource.PlayClipAtPoint(clip, ground, 0.55f * AudioOptions.SfxVolume);
         if (followCamera != null) followCamera.Shake(0.16f, 0.18f);
+    }
+
+    // 번지는 벼락: 떨어진 자리에서 가까운 적에게 번개가 튐
+    void Spread(Vector3 at, float strength, StealFx.Palette color)
+    {
+        int left = ArtUpgrades.BranchTargets;
+        if (left == 0) return;
+        var near = new List<EnemySwordsman>();
+        foreach (EnemySwordsman e in EnemySwordsman.Alive)
+            if (e != null && e.CanBeTargeted && Flat(e.transform.position - at).magnitude is > 0.8f and <= BranchReach) near.Add(e);
+        near.Sort((a, b) => (a.transform.position - at).sqrMagnitude.CompareTo((b.transform.position - at).sqrMagnitude));
+        for (int i = 0; i < near.Count && i < left; i++)
+        {
+            Vector3 chest = near[i].transform.position + Vector3.up * 1.2f;
+            StealFx.Bolt(at + Vector3.up * 0.8f, chest, 0.22f, 2, 0.28f, color);
+            StealFx.Clash(chest, 0.6f, 0.2f, color);
+            Late(near[i], StormDamage * ArtUpgrades.TempestDamage * ArtUpgrades.BranchDamage * strength, 15f, Flat(near[i].transform.position - at).normalized, true);
+        }
+    }
+
+    // 이어치기: 같은 적들에게 한 차례씩 더
+    IEnumerator MoreRounds(List<EnemySwordsman> marks, float strength, StealFx.Palette color)
+    {
+        float radius = StormRadius * ArtUpgrades.TempestRadius;
+        for (int r = 1; r < ArtUpgrades.StormRounds; r++)
+        {
+            yield return new WaitForSeconds(RoundGap);
+            foreach (EnemySwordsman mark in marks)
+            {
+                if (mark == null || !mark.CanBeTargeted) continue;
+                Vector3 ground = StealFx.Ground(mark.transform.position, out Vector3 normal);
+                ThunderBolt3D.StrikeDark(ground + new Vector3(Random.Range(-3f, 3f), 28f, Random.Range(-3f, 3f)), ground, 1f, 3);
+                StealFx.Shock(ground, normal, radius + 0.5f, 0.8f, color);
+                foreach (EnemySwordsman e in new List<EnemySwordsman>(EnemySwordsman.Alive))
+                    if (e != null && e.CanBeTargeted && Flat(e.transform.position - ground).magnitude <= radius)
+                        Late(e, StormDamage * ArtUpgrades.TempestDamage * ArtUpgrades.RoundDamage * strength, 20f, Flat(e.transform.position - transform.position).normalized, true);
+                BoltAftermath(ground, radius);
+                yield return new WaitForSeconds(StormGap);
+            }
+        }
     }
 }

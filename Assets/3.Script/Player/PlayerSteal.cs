@@ -85,7 +85,7 @@ public partial class PlayerSteal : MonoBehaviour
     readonly HashSet<IDamageable> hits = new HashSet<IDamageable>();
 
     // ===== 자동 부착 =====
-    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName };
+    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName, TempleMap.SceneName };
     static PlayerSteal current;
     static int keyHeldFrame = -9;
     bool carried; // 본편: 씬 이동 · 저장에 이어짐 (RunState)

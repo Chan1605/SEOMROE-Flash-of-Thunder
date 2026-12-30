@@ -200,6 +200,15 @@ public static class StealIcons
             case ArtUpgrade.Trail: return Mathf.Max(Put(ChargeShape, x - 0.38f, y, 0.6f), Mathf.Max(Burst(x + 0.62f, y, 0.34f), Burst(x + 0.1f, y + 0.62f, 0.26f)));
             case ArtUpgrade.Quake: return Mathf.Max(Put(ChargeShape, -y + 0.12f, x, 0.72f), Mathf.Min(0.06f - Mathf.Abs(y + 0.82f), 0.85f - Mathf.Abs(x)));
             case ArtUpgrade.Reflect: return Mathf.Max(Put(GuardShape, x + 0.38f, y, 0.62f), Put(WaveShape, x - 0.45f, y, 0.55f));
+            case ArtUpgrade.Volley: return Mathf.Max(Put(DartShape, x, y - 0.42f, 0.55f), Mathf.Max(Put(DartShape, x - 0.4f, y + 0.36f, 0.5f), Put(DartShape, x + 0.4f, y + 0.36f, 0.5f)));
+            case ArtUpgrade.Skewer: return Mathf.Max(Put(DartShape, x, y, 0.8f), Mathf.Min(0.05f - Mathf.Abs(y), 0.95f - Mathf.Abs(x)));
+            case ArtUpgrade.Blasting: return Mathf.Max(Put(DartShape, x + 0.25f, y, 0.66f), Burst(x - 0.52f, y, 0.42f));
+            case ArtUpgrade.Hops: return Mathf.Max(Put(BlinkShape, x - 0.36f, y - 0.36f, 0.6f), Put(BlinkShape, x + 0.36f, y + 0.36f, 0.6f));
+            case ArtUpgrade.Echo: return Mathf.Max(Put(BlinkShape, x, y, 0.62f), ring);
+            case ArtUpgrade.Siphon: return Mathf.Max(Put(BlinkShape, x + 0.2f, y, 0.72f), Burst(x - 0.55f, y - 0.5f, 0.3f));
+            case ArtUpgrade.Branch: return Mathf.Max(Put(StormShape, x + 0.3f, y, 0.72f), Mathf.Max(Burst(x - 0.6f, y - 0.4f, 0.28f), Burst(x - 0.6f, y + 0.45f, 0.28f)));
+            case ArtUpgrade.Twice: return Mathf.Max(Put(StormShape, x - 0.36f, y, 0.68f), Put(StormShape, x + 0.36f, y, 0.68f));
+            case ArtUpgrade.Tempest: return Mathf.Max(Put(StormShape, x, y, 0.72f), ring);
             case ArtUpgrade.Rampart: return Mathf.Max(ring, Put(GuardShape, x, y, 0.66f));
             default: // 흡기: 방패 테두리 안의 십자
                 float half = y > 0f ? 0.66f : 0.66f * Mathf.Sqrt(Mathf.Max(0f, 1f - y * y / 0.72f));

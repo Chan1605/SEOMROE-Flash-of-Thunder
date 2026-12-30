@@ -25221,6 +25221,10 @@ MonoBehaviour:
   chargerPrefab: {fileID: 2789982350115838758, guid: a29b685fa5a31054fbadfea27b113d29, type: 3}
   guardianPrefab: {fileID: 5104600321972539513, guid: 6fde7c43c28325c47a038f0ba7af65d8, type: 3}
   elitePrefab: {fileID: 5122495276846444936, guid: 61e615150e1d31f44b3f12f0d07b78c3, type: 3}
+  archerPrefab: {fileID: 1617149158942055647, guid: 9f13a7cdd51f84b47a7d8ce8552408b6, type: 3}
+  shadePrefab: {fileID: 2070860808847519426, guid: 4bfece55da9f97c4e8703a0b57238423, type: 3}
+  shamanPrefab: {fileID: 3547145466666083522, guid: d4a3f37b4faa4b74099515a192b2eb5f, type: 3}
+  lampPrefab: {fileID: 5556041487014978941, guid: 64f52fe520257ad41857787726eda660, type: 3}
 --- !u!4 &969118477
 Transform:
   m_ObjectHideFlags: 0

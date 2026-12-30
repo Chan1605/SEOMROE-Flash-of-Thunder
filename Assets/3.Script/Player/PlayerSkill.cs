@@ -326,6 +326,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
         ArmPass(target, start, end); // 대상 옆을 지나는 순간 슬로 (PlayerSkill.PassSlow.cs)
         phase = Phase.Dashing;
         Dashed?.Invoke(start, end);
+        for (int i = 0; i <= 2; i++) Darkness.Flash(Vector3.Lerp(start, end, i * 0.5f), 0.8f); // 지나간 길의 어둠을 밝힘
 
         // 적을 통과해야 하므로 돌진 중에는 CharacterController를 끄고 직접 이동
         controller.enabled = false;

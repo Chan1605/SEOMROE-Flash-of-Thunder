@@ -4,7 +4,7 @@ using UnityEngine;
 //  - 발 디딤: 비탈 · 돌 위에서 발을 땅 높이와 기울기에 맞추고 골반을 낮춤
 //  - 기울기: 달리기 시작하면 앞으로, 멈추면 뒤로, 휘어 달리면 안쪽으로 몸이 쏠림
 //  - 착지: 떨어진 속도만큼 무릎이 접혔다 펴짐
-//  - 시선: 락온한 적 → 가까운 적 → 말 거는 사람 → 화면이 보는 쪽으로 고개를 돌림
+//  - 시선: 서 있을 땐 정면. 락온한 적과 거의 앞에 있는 적 · 사람만 바라봄 (옆에 있는 것에 고개를 꺾지 않음)
 //  - 돌아서기: 공격 · 회피가 몸을 한 프레임에 돌려도 보이는 몸은 짧게 따라 돎 (판정과 이동은 그대로)
 public class PlayerBodyMotion : MonoBehaviour
 {
@@ -17,7 +17,7 @@ public class PlayerBodyMotion : MonoBehaviour
     const float FootReach = 0.55f, FootLimit = 0.32f; // 발을 올리고 내릴 수 있는 한계
     const float SnapAngle = 24f;                      // 한 프레임에 이만큼 넘게 돌면 "휙 돌았다"로 보고 부드럽게 따라 돎
     const float SnapCatchUp = 0.045f;
-    const float EnemyLook = 11f, PersonLook = 4.5f;
+    const float EnemyLook = 11f, PersonLook = 4.5f, LookAngle = 25f;
 
     Animator animator;
     PlayerLocomotion locomotion;
@@ -27,7 +27,7 @@ public class PlayerBodyMotion : MonoBehaviour
     WeaponHitbox weapon;
     float kick, kickVelocity; // 벨 때 앞으로 실렸다 돌아오는 상체 (용수철)
     bool heavySwing;          // 묵직한 공격은 더 깊이 실리고 천천히 돌아옴
-    Transform body, cam;
+    Transform body;
     int groundMask;
 
     readonly float[] footOffset = new float[2];
@@ -254,12 +254,7 @@ public class PlayerBodyMotion : MonoBehaviour
         }
         else if (calm && locomotion.CurrentSpeed < 0.2f)
         {
-            if (cam == null && Camera.main != null) cam = Camera.main.transform;
-            if (cam != null && Vector3.Angle(Flat(cam.forward), body.forward) < 75f)
-            {
-                target = eyes + cam.forward * 6f;
-                want = 0.45f;
-            }
+            want = 0.6f; // 대기 모션이 살짝 옆 아래를 봐서 정면으로 들어 줌
         }
         if (lookPoint == Vector3.zero) lookPoint = body.forward;
         Vector3 dir = Vector3.Slerp(lookPoint, (target - eyes).normalized, 1f - Mathf.Exp(-dt * 7f));
@@ -287,7 +282,7 @@ public class PlayerBodyMotion : MonoBehaviour
     void Consider(Transform t, float range, ref Transform best, ref float bestDistance)
     {
         Vector3 to = t.position - body.position;
-        if (to.magnitude > range || Mathf.Abs(to.y) > 4f || Vector3.Angle(Flat(to), body.forward) > 95f) return;
+        if (to.magnitude > range || Mathf.Abs(to.y) > 4f || Vector3.Angle(Flat(to), body.forward) > LookAngle) return;
         if (to.magnitude >= bestDistance) return;
         bestDistance = to.magnitude;
         best = t;

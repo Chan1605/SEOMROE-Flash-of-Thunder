@@ -16,6 +16,13 @@ public class PlayerGear : MonoBehaviour
     const float ReturnEvery = 3f, ReturnDamage = 60f;                       // 벼락맞이 도포 각성
     const float SparkEvery = 1.1f;                                          // 각성한 검에 도는 잔번개
 
+    const float EmberGap = 0.07f, EmberDelay = 0.12f;                       // 등불: 불씨가 차례로 터지는 간격
+    const float ShadeEvery = 1.2f, ShadeRadius = 2.9f;                      // 그림자 도포
+    static readonly Color ShadeColor = new Color(0.55f, 0.4f, 1f, 0.8f);
+    static readonly StealFx.Palette Violet = new StealFx.Palette(new Vector3(3.6f, 2.4f, 6f), new Vector3(0.7f, 0.2f, 2.2f), new Vector4(0.03f, 0.01f, 0.08f, 0.85f), new Color(0.7f, 0.5f, 1f));
+
+    PlayerAfterimage afterimage;
+    float shadeAt;
     GearLook look;
     PlayerHealth health;
     PlayerThunder thunder;
@@ -45,6 +52,7 @@ public class PlayerGear : MonoBehaviour
         trail = GetComponentInChildren<SwordTrail>();
         followCamera = FindAnyObjectByType<ThirdPersonCamera>();
         look = new GearLook(GetComponentInChildren<Animator>());
+        afterimage = GetComponentInChildren<PlayerAfterimage>();
     }
 
     void OnEnable()
@@ -53,6 +61,7 @@ public class PlayerGear : MonoBehaviour
         skill.TargetCut += OnCut;
         skill.CutsLanded += OnCutsLanded;
         dodge.JustDodged += OnJustDodged;
+        dodge.Dodged += OnDodged;
         health.Damaged += OnHurt;
         combat.SwingStarted += OnSwing;
         if (steal != null) steal.Used += OnArtUsed;
@@ -67,6 +76,7 @@ public class PlayerGear : MonoBehaviour
         skill.TargetCut -= OnCut;
         skill.CutsLanded -= OnCutsLanded;
         dodge.JustDodged -= OnJustDodged;
+        dodge.Dodged -= OnDodged;
         health.Damaged -= OnHurt;
         combat.SwingStarted -= OnSwing;
         if (steal != null) steal.Used -= OnArtUsed;
@@ -160,6 +170,7 @@ public class PlayerGear : MonoBehaviour
     // ===== 섬광 각성: Q가 들어가는 순간 앞으로 검기 세 갈래 =====
     void OnCutsLanded(int kills)
     {
+        if (Gear.Has(GearEffect.Embers) && LampEmber.All.Count > 0) StartCoroutine(Detonate());
         if (!Gear.Awake(GearId.FlashBlade)) return;
         Vector3 forward = transform.forward;
         EnemySwordsman target = Nearest(transform.position, WaveRange, new HashSet<EnemySwordsman>());
@@ -181,8 +192,82 @@ public class PlayerGear : MonoBehaviour
         }
     }
 
+    // ===== 등불: 칼로 벤 적에게 불씨, Q에 모두 터짐 =====
+    void StickEmber(Vector3 at)
+    {
+        EnemySwordsman hit = null;
+        float near = 1.4f;
+        foreach (EnemySwordsman e in EnemySwordsman.Alive) // 피해 숫자가 뜬 자리의 적
+        {
+            if (e == null || !e.IsAlive || e.IsEcho) continue;
+            float d = Vector3.ProjectOnPlane(e.transform.position - at, Vector3.up).magnitude;
+            if (d < near) { near = d; hit = e; }
+        }
+        if (hit != null) LampEmber.Stick(hit, 1, Gear.MaxEmbers);
+    }
+
+    IEnumerator Detonate()
+    {
+        yield return new WaitForSeconds(EmberDelay);
+        var all = new List<(Vector3 at, int count)>();
+        foreach (LampEmber e in new List<LampEmber>(LampEmber.All))
+        {
+            all.Add((e.transform.position, e.Count));
+            Destroy(e.gameObject);
+        }
+        all.Sort((a, b) => (a.at - transform.position).sqrMagnitude.CompareTo((b.at - transform.position).sqrMagnitude));
+        bool spread = Gear.Awake(GearId.LampBlade);
+        foreach ((Vector3 at, int count) in all)
+        {
+            float radius = 1.7f + 0.22f * count;
+            Vector3 mid = at + Vector3.up * 1.1f;
+            StealFx.Clash(mid, 0.9f + 0.2f * count, 0.35f, StealFx.Gold);
+            StealFx.Shock(at + Vector3.up * 0.5f, radius, 0.6f + 0.08f * count, StealFx.Gold);
+            StealFx.Spray(mid, Vector3.up, 10 + 5 * count, 6f, StealFx.Gold, 0.08f, 0.7f);
+            Darkness.Flash(at, 0.9f);
+            AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_0" + Random.Range(1, 4));
+            if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.35f * AudioOptions.SfxVolume);
+            if (followCamera != null) followCamera.Shake(0.05f + 0.02f * count, 0.16f);
+            var burnt = new HashSet<EnemySwordsman>();
+            Blast(at, radius, Gear.EmberDamage * count, 8f * count, burnt);
+            if (spread) foreach (EnemySwordsman e in burnt) if (e != null && e.IsAlive && !e.IsEcho) LampEmber.Stick(e, 2, Gear.MaxEmbers);
+            yield return new WaitForSeconds(EmberGap);
+        }
+    }
+
+    // ===== 그림자 도포: 피한 자리에 남은 그림자가 벰 =====
+    void OnDodged(Vector3 direction)
+    {
+        if (!Gear.Has(GearEffect.ShadeStep) || Time.time < shadeAt) return;
+        shadeAt = Time.time + ShadeEvery;
+        StartCoroutine(ShadeCut(transform.position, transform.forward, 0f));
+    }
+
+    IEnumerator ShadeCut(Vector3 at, Vector3 forward, float wait)
+    {
+        if (afterimage != null) afterimage.Spawn(ShadeColor);
+        ShadeFx.Puff(at, 0.35f);
+        yield return new WaitForSeconds(Gear.ShadeDelay + wait);
+        StealFx.Swing(at + Vector3.up * 1.05f, forward, Random.Range(-18f, 18f), ShadeRadius, 0.32f, Violet);
+        StealFx.Swing(at + Vector3.up * 1.05f, -forward, Random.Range(-18f, 18f), ShadeRadius, 0.32f, Violet);
+        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_leap_jump");
+        if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.4f * AudioOptions.SfxVolume);
+        var cut = new HashSet<EnemySwordsman>();
+        Blast(at, ShadeRadius, Gear.ShadeDamage, 14f, cut);
+        foreach (EnemySwordsman e in cut) if (e != null) StealFx.Cut(e.transform.position + Vector3.up * 1.2f, Vector3.Cross(Vector3.up, e.transform.position - at), 2.4f, Violet);
+    }
+
     // ===== 뇌운갓 · 도둑까마귀 각성: 뇌기 한 칸 =====
-    void OnJustDodged() { if (Gear.Awake(GearId.StormHat)) Charge(1f, GearId.StormHat); }
+    void OnJustDodged()
+    {
+        if (Gear.Awake(GearId.StormHat)) Charge(1f, GearId.StormHat);
+        if (!Gear.Awake(GearId.ShadeRobe)) return;
+        for (int i = 0; i < 3; i++) // 둘레 세 곳으로 흩어짐
+        {
+            Vector3 way = Quaternion.Euler(0f, 120f * i + 60f, 0f) * transform.forward;
+            StartCoroutine(ShadeCut(transform.position + way * 2.3f, way, 0.09f * (i + 1)));
+        }
+    }
     void OnArtUsed(StolenArt art) { if (Gear.Awake(GearId.Raven)) Charge(1f, GearId.Raven); }
 
     void Charge(float bars, GearId from)
@@ -239,6 +324,7 @@ public class PlayerGear : MonoBehaviour
     // ===== 매 눈 갓: 칼로 낸 치명타마다 뇌기 =====
     void OnDealt(Vector3 at, DamageInfo info)
     {
+        if (info.Attacker == gameObject && Gear.Has(GearEffect.Embers) && (info.Weight == AttackWeight.Light || info.Weight == AttackWeight.Heavy)) StickEmber(at);
         if (!info.Critical || info.Attacker != gameObject || info.Weight != AttackWeight.Light && info.Weight != AttackWeight.Heavy) return;
         if (!Gear.Has(GearEffect.CritThunder)) return;
         thunder.Add(Gear.CritGauge);

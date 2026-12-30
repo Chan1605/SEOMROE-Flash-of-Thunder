@@ -122,6 +122,7 @@ public class StealArena : MonoBehaviour
         if (enchant != null) enchant.EndNow(); // 연습장에서 켜 둔 강림을 들고 들어가지 않게
         BossDuel duel = GetComponent<BossDuel>();
         if (duel != null) duel.Cancel();
+        GetComponent<DarkYard>()?.Cancel();
 
         foreach (EnemySwordsman e in FindObjectsByType<EnemySwordsman>(FindObjectsSortMode.None)) Hide(e);
         foreach (TrainingDummy d in FindObjectsByType<TrainingDummy>(FindObjectsSortMode.None)) Hide(d.gameObject);

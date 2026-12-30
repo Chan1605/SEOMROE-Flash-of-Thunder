@@ -377,7 +377,26 @@ public static class RegionBuilder
         for (int i = 0; i < map.chests.Length; i++) chests.GetArrayElementAtIndex(i).objectReferenceValue = Chest(i);
         so.ApplyModifiedPropertiesWithoutUndo();
         for (int i = 0; i < map.stones.Length; i++) ThunderPillar(i);
+        if (map.lamps.Length > 0) Lamps();
         return director;
+    }
+
+    // 어두운 지역의 석등. 켜고 꺼지는 일은 DarkLamp, 지역 전체의 어둠은 RegionDark
+    static void Lamps()
+    {
+        var so = new SerializedObject(root.gameObject.AddComponent<RegionDark>());
+        var list = so.FindProperty("lamps");
+        list.arraySize = map.lamps.Length;
+        for (int i = 0; i < map.lamps.Length; i++)
+        {
+            Vector2 at = map.LampAt(i);
+            var lamp = (GameObject)PrefabUtility.InstantiatePrefab(Prefab("Dark_Lamp"), root);
+            lamp.name = $"Lamp_{i}";
+            lamp.transform.SetPositionAndRotation(OnGround(at), Quaternion.Euler(0f, i * 37f, 0f));
+            blocked.Add(new Vector3(at.x, at.y, 1.6f));
+            list.GetArrayElementAtIndex(i).objectReferenceValue = lamp.GetComponent<DarkLamp>();
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     // 뇌석: 비스듬히 솟은 검은 돌기둥 세 개 + 새겨진 번개 결. 빛나고 터지는 일은 ThunderStone

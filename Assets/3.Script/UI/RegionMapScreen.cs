@@ -192,7 +192,12 @@ public class RegionMapScreen : MonoBehaviour
         Line($"숨은 곳   {secret} / {allSecret}", font, 28, HiddenColor, 130f, 304f);
         Line($"보물 상자   {region.OpenedChests} / {region.Chests.Length}", font, 28, UIKit.Gold, 130f, 348f);
         Line($"이름 있는 강적   {down} / {leaders}", font, 28, Foe, 130f, 392f);
-        Legend(Fire, "화톳불", 700f);
+        if (region.Dark != null)
+        {
+            Line($"켠 석등   {region.Dark.LitCount} / {region.Dark.FieldCount}", font, 28, new Color(1f, 0.72f, 0.36f), 130f, 436f);
+            Legend(new Color(0.4f, 0.55f, 0.8f), "꺼진 석등", 868f);
+        }
+        Legend(Fire, region.Dark != null ? "화톳불 · 켠 석등" : "화톳불", 700f);
         Legend(UIKit.Gold, "상자", 742f);
         Legend(Foe, "강적", 784f);
         Legend(QuestColor, "맡은 의뢰", 826f);
@@ -238,6 +243,11 @@ public class RegionMapScreen : MonoBehaviour
         {
             Vector2 at = land.spots[s.spot].at + s.offset;
             if (Seen(at)) Mark(at, 9f, QuestColor);
+        }
+        for (int i = 0; region.Dark != null && i < land.lamps.Length; i++) // 석등: 켜진 것은 불빛, 꺼진 것은 찾았을 때만 푸르게
+        {
+            bool lit = region.Dark.Lamps[i].Lit;
+            if (lit || Seen(land.LampAt(i))) Mark(land.LampAt(i), lit ? 13f : 9f, lit ? new Color(1f, 0.72f, 0.36f) : new Color(0.4f, 0.55f, 0.8f));
         }
         foreach (RegionMap.Link l in land.links)
         {

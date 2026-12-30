@@ -15,6 +15,8 @@ public static class Progress
         public bool[] found = new bool[0], chests = new bool[0];
         public int[] kills = new int[0];
         public string fog = "";
+        public bool[] lamps = new bool[0]; // 어두운 지역: 켠 석등
+        public bool lampsDone;             // 모두 켠 보상을 받음
     }
 
     [Serializable]
@@ -98,6 +100,9 @@ public static class Progress
     public static int[] Kills(int region) => Fit(ref (region == 0 ? ref Now.kills : ref AreaOf(region).kills), RegionMap.All[region].groups.Length);
     public static bool[] Found(int region) => Fit(ref (region == 0 ? ref Now.found : ref AreaOf(region).found), RegionMap.All[region].spots.Length);
     public static bool[] Chests(int region) => Fit(ref (region == 0 ? ref Now.chests : ref AreaOf(region).chests), RegionMap.All[region].chests.Length);
+    public static bool[] Lamps(int region) => Fit(ref AreaOf(region).lamps, RegionMap.All[region].lamps.Length); // 숲(0)에는 없음
+    public static bool LampsRewarded(int region) => AreaOf(region).lampsDone;
+    public static void RewardLamps(int region) => AreaOf(region).lampsDone = true;
     public static bool Door(int region) => region == 0 ? Now.door : AreaOf(region).door;
     public static string Fog(int region) => region == 0 ? Now.fog : AreaOf(region).fog;
     public static bool Visited(int region) => region == 0 || AreaOf(region).visited;

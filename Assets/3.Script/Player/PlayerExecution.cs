@@ -1,13 +1,15 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Random = UnityEngine.Random;
 
 // 처형: 처형 가능한 적(가드 붕괴 · 돌격 뒤 탈진 · 패링 경직)이 가까이 앞에 있으면 몸 중앙에 F 표시(ExecutionPrompt)
 // 표시가 떠 있을 때 F를 누르면 하던 행동(공격·회피·패링·차지·피격 경직)을 끊고 무조건 처형. 그 판단은 표시와 같은 Candidate로 함
 // 적을 모션별로 정해 둔 자리(거리·옆 · 각도)로 짧게 미끄러뜨려 짝 모션(Execution_N ↔ Executed_N)을 같이 재생
 // 연출: 측면 시네마틱 카메라 · 느린 재생 · 타격 순간 정지 → 슬로. 처형 중에는 무적, 다른 행동이 막힘
+// 일반 적은 이 연출 대신 짧은 한 칼로 끝냄 (PlayerExecution.Swift.cs)
 // 자리·타격 시점은 Tools/Animation/Execution Tuner 창에서 두 캐릭터를 겹쳐 보며 맞춤
-public class PlayerExecution : MonoBehaviour
+public partial class PlayerExecution : MonoBehaviour
 {
     static readonly int LocomotionHash = Animator.StringToHash("Locomotion");
     static readonly int[] ExecutionHashes =
@@ -59,6 +61,8 @@ public class PlayerExecution : MonoBehaviour
     [SerializeField] bool logExecution = true;
 
     readonly Collider[] buffer = new Collider[64];
+    CharacterController body;
+    SwordTrail swordTrail;
 
     EnemySwordsman victim;
     int playing = -1;
@@ -96,6 +100,8 @@ public class PlayerExecution : MonoBehaviour
         if (parry == null) parry = GetComponent<PlayerParry>();
         if (charge == null) charge = GetComponent<PlayerChargeAttack>();
         if (followCamera == null) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
+        body = GetComponent<CharacterController>();
+        swordTrail = GetComponentInChildren<SwordTrail>();
     }
 
     void OnDisable()
@@ -162,6 +168,12 @@ public class PlayerExecution : MonoBehaviour
         dir.y = 0f;
         dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
         transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+        if (logExecution) Debug.Log($"[Execution] 처형 {(enemy.GrandExecution ? (index + 1).ToString() : "한 칼")} · {enemy.name}");
+        if (!enemy.GrandExecution)
+        {
+            BeginSwift(enemy);
+            return;
+        }
         GetVictimPose(transform.position, transform.rotation, index, out Vector3 spot, out Quaternion spotRot);
         spot.y = enemy.transform.position.y;
         enemy.BeginExecuted(spot, spotRot, index, playbackSpeed, alignTime);
@@ -174,11 +186,15 @@ public class PlayerExecution : MonoBehaviour
             Vector3 focus = Vector3.Lerp(transform.position, spot, 0.5f) + Vector3.up * 1.1f;
             followCamera.BeginCinematic(focus, transform.eulerAngles.y + cameraSideAngle, cameraPitch, cameraDistance);
         }
-        if (logExecution) Debug.Log($"[Execution] 처형 {index + 1} · {enemy.name}");
     }
 
     void UpdatePlaying()
     {
+        if (swift)
+        {
+            UpdateSwift();
+            return;
+        }
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
         bool inMotion = info.shortNameHash == ExecutionHashes[playing];
         if (!inMotion)
@@ -232,16 +248,23 @@ public class PlayerExecution : MonoBehaviour
 
     void End()
     {
-        if (!killed) Kill(); // 모션이 끊겨도 처형은 성립
+        if (!killed) // 모션이 끊겨도 처형은 성립
+        {
+            if (swift) SwiftKill();
+            else Kill();
+        }
+        bool cinematic = !swift;
+        if (swift && swordTrail != null) swordTrail.SetEmitting(false);
+        swift = false;
         playing = -1;
         victim = null;
 
         animator.speed = 1f;
-        if (followCamera != null) followCamera.EndCinematic();
+        if (cinematic && followCamera != null) followCamera.EndCinematic();
         if (combat != null) combat.InputLocked = false;
         if (locomotion != null) locomotion.MovementLocked = false;
         if (skill != null) skill.enabled = true;
-        animator.CrossFadeInFixedTime(LocomotionHash, 0.3f, 0, 0f);
+        animator.CrossFadeInFixedTime(LocomotionHash, cinematic ? 0.3f : 0.22f, 0, 0f);
     }
 
     void RestoreTime()
@@ -282,7 +305,7 @@ public class PlayerExecution : MonoBehaviour
     // 플레이어·적 둘 다 짝 모션이 있는 번호 중 무작위
     int PickMotion(EnemySwordsman enemy)
     {
-        int start = UnityEngine.Random.Range(0, ExecutionHashes.Length);
+        int start = Random.Range(0, ExecutionHashes.Length);
         for (int k = 0; k < ExecutionHashes.Length; k++)
         {
             int i = (start + k) % ExecutionHashes.Length;

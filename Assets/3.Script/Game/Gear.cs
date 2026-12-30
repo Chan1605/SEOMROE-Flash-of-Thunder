@@ -16,10 +16,11 @@ public enum GearId
     StormHat, HawkHat,
     IronRobe, HunterRobe,
     SpreadCharm, CounterCharm,
-    StormRobe, WaveCharm, // 저장 번호 유지: 뒤에만 추가
+    StormRobe, WaveCharm,
+    LampBlade, ShadeRobe, // 저장 번호 유지: 뒤에만 추가
 }
 
-public enum GearEffect { None, DrawRefund, AvatarExtend, TwoArts, BlackBolt, CritThunder, ExecuteHeal, StormWard, SlashWave }
+public enum GearEffect { None, DrawRefund, AvatarExtend, TwoArts, BlackBolt, CritThunder, ExecuteHeal, StormWard, SlashWave, Embers, ShadeStep }
 
 public static class Gear
 {
@@ -34,6 +35,13 @@ public static class Gear
     static readonly float[] WaveRanges = { 9f, 13f, 13f }, WaveDamages = { 26f, 38f, 38f }; // 섬전 부적: 검기
     public static float HurtGauge(bool lightning) => (lightning ? BoltGauges : HurtGauges)[LevelOf(GearEffect.StormWard)];
     public static float LightningTaken => Has(GearEffect.StormWard) ? 0.5f : 1f;
+    static readonly int[] EmberCounts = { 5, 7, 7 };              // 등불: 한 적에게 붙는 불씨 수
+    static readonly float[] EmberDamages = { 13f, 18f, 18f };     // 불씨 하나가 터지는 피해
+    static readonly float[] ShadeDamages = { 38f, 60f, 60f }, ShadeDelays = { 0.4f, 0.26f, 0.26f }; // 그림자 도포: 남은 그림자
+    public static int MaxEmbers => EmberCounts[LevelOf(GearEffect.Embers)];
+    public static float EmberDamage => EmberDamages[LevelOf(GearEffect.Embers)];
+    public static float ShadeDamage => ShadeDamages[LevelOf(GearEffect.ShadeStep)];
+    public static float ShadeDelay => ShadeDelays[LevelOf(GearEffect.ShadeStep)];
     public static float WaveRange => WaveRanges[LevelOf(GearEffect.SlashWave)];
     public static float WaveDamage => WaveDamages[LevelOf(GearEffect.SlashWave)];
     static readonly int[] CharmLevels = { 2, 3, 3 };              // 빌려 쓰는 부적 효과의 단계
@@ -76,6 +84,11 @@ public static class Gear
             text = "강림(R) 중 하나 쓰러뜨릴 때마다 강림이 2초 늘어난다. (처음 길이까지)",
             awakenCharm = CharmId.StoredCharge, honed = "강림이 3초씩 늘어난다.",
             awakened = "강림 중 준 피해가 칼에 쌓였다가, 끝나는 순간 주변에서 터진다." },
+        new Def { id = GearId.LampBlade, slot = GearSlot.Sword, name = "등불", source = "등지기 무명  (불 꺼진 절)", color = new Color(1f, 0.68f, 0.34f),
+            power = 0.18f, effect = GearEffect.Embers, look = "Sword_Lamp",
+            text = "칼로 벨 때마다 적에게 불씨가 붙는다. (다섯까지) Q를 쓰면 붙은 불씨가 모두 터진다.",
+            honed = "불씨가 일곱까지 붙고 더 세게 터진다.",
+            awakened = "터진 불씨가 주변 적에게 옮겨붙는다." },
         new Def { id = GearId.BlackThunder, slot = GearSlot.Sword, name = "흑뢰", source = "흑뢰의 그림자  (협곡 너머)", color = new Color(1f, 0.3f, 0.24f),
             power = 0.25f, effect = GearEffect.BlackBolt, look = "Sword_Black",
             text = "번개가 검붉게 물든다. Q로 벤 자리에 검은 낙뢰가 한 번 더 떨어진다.",
@@ -108,6 +121,11 @@ public static class Gear
             text = "맞을 때마다 뇌기가 반 칸 찬다. 벼락은 반만 아프고 뇌기가 2칸 찬다.",
             honed = "맞을 때 1칸, 벼락에는 3칸이 찬다.",
             awakened = "맞는 순간 때린 적의 머리 위로 벼락이 되돌아간다. (3초마다)" },
+        new Def { id = GearId.ShadeRobe, slot = GearSlot.Robe, name = "그림자 도포", source = "이름 지우는 야월  (불 꺼진 절)", color = new Color(0.72f, 0.58f, 1f),
+            health = 15f, critDamage = 0.15f, effect = GearEffect.ShadeStep, look = "Robe_Shade", parts = new[] { "fabric", "belt1" },
+            text = "피한 자리에 그림자가 남아, 잠시 뒤 둘레를 벤다. (1.2초마다)",
+            honed = "그림자가 더 빨리, 더 아프게 벤다.",
+            awakened = "아슬아슬하게 피하면 그림자 셋이 흩어져 벤다." },
 
         new Def { id = GearId.SpreadCharm, slot = GearSlot.Charm, name = "번짐 부적", source = "까마귀 묵오", color = new Color(1f, 0.85f, 0.4f),
             charm = CharmId.ChainSpread, text = "Q로 벤 적에게서 번개가 튀어 주변 적을 차례로 꿰뚫는다.",

@@ -205,6 +205,7 @@ public class ParryFx : MonoBehaviour
         pulseStart = Time.unscaledTime;
         pulseHold = hold;
         StealFx.Clash(point, clashSize * size, clashTime, palette);
+        Darkness.Flash(point, 0.5f + 0.5f * strength);
         if (vig != null) vig.color.value = vignetteTint;
 
         if (strike) ThunderBolt3D.Strike(enemy.transform.position + Vector3.up * strikeHeight, enemy.transform.position, 0.9f, 2); // 입체 낙뢰

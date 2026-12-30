@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdcce19ed15436f42bb717ba566e667c, type: 3}
+  m_Name: Echo_Slash
+  m_EditorClassIdentifier: Assembly-CSharp::AttackData
+  clip: {fileID: 7400000, guid: 37064b0e9919aa244b73225599ef8e65, type: 2}
+  stateName: Charge_Strike
+  damage: 13
+  postureDamage: 20
+  parryable: 1
+  weight: 1
+  knockDown: 0
+  hitStart: 0.09510791
+  hitEnd: 0.18107913
+  inputOpen: 0.09510791
+  comboTransition: 0.5
+  recoveryEnd: 0.9
+  moveCancelStart: 0.5
+  stepDistance: 1.1
+  stepEnd: 0.35
+  nextLight: {fileID: 0}
+  nextHeavy: {fileID: 0}
+  lightChain: 0
+  heavyChain: 0
+  lightBlend: 0
+  heavyBlend: 0
+  strikePace: 1
+  settlePace: 1
+  holdPace: 1
+  recoverPace: 1
+  bite: 0
+  stepCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4

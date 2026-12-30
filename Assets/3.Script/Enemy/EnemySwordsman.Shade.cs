@@ -20,7 +20,7 @@ public partial class EnemySwordsman
 
     void UpdateShadeChase(float dist, float dt)
     {
-        if (localTime >= attackReadyTime && localTime >= vanishReady && dist <= 14f && TryTakeToken())
+        if (localTime >= attackReadyTime && localTime >= vanishReady && dist <= 14f && CanHide && TryTakeToken())
         {
             Vanish();
             return;
@@ -34,7 +34,7 @@ public partial class EnemySwordsman
         moveSpeed = 0f;
         goneTime = Random.Range(0.85f, 1.25f);
         omenShown = false;
-        vanishReady = localTime + data.SkillCooldown;
+        vanishReady = localTime + VanishCooldown;
         SetState(State.ShadeGone);
         vanished = true;
         controller.enabled = false;
@@ -54,6 +54,7 @@ public partial class EnemySwordsman
 
     void UpdateShadeGone()
     {
+        if (IsKeeper) { UpdateKeeperGone(); return; }
         if (!omenShown && stateTime >= goneTime - OmenTime)
         {
             omenShown = true;

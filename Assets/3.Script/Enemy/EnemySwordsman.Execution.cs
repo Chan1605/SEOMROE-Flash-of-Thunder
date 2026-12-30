@@ -64,6 +64,21 @@ public partial class EnemySwordsman
         Log("처형당함");
     }
 
+    // 처형 한 번으로 쓰러지지 않는 보스 · 이름 있는 강적: 짝 모션과 카메라 연출로 처형함. 나머지는 짧은 한 칼
+    public bool GrandExecution => SurvivesExecution;
+
+    // 짧은 처형: 칼이 닿을 때까지 제자리에 붙들림. 죽는 동작은 보통 죽음 그대로 (베인 쪽으로 밀려나며 쓰러짐)
+    public void BeginSwiftExecuted(Vector3 from, float seconds)
+    {
+        if (swingActive) EndSwing();
+        knockbackTimer = 0f;
+        moveSpeed = 0f;
+        executableUntil = -1f;
+        stunDuration = Mathf.Max(stunDuration, stateTime + seconds);
+        Vector3 to = Flat(from - transform.position);
+        if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(to, Vector3.up);
+    }
+
     void UpdateExecuted(float dt)
     {
         moveSpeed = 0f;

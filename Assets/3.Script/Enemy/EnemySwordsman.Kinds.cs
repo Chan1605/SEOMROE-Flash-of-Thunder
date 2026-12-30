@@ -37,7 +37,11 @@ public partial class EnemySwordsman
     bool UpdateKindChase(float dist, float dt)
     {
         if (IsArcher) UpdateArcherChase(dist, dt);
-        else if (IsShade) UpdateShadeChase(dist, dt);
+        else if (IsShade)
+        {
+            if (!CanHide) return false; // 불빛 속에서는 숨지 못해 보통 검객처럼 달려듦
+            UpdateShadeChase(dist, dt);
+        }
         else if (IsShaman) UpdateShamanChase(dist, dt);
         else return false;
         return true;

@@ -272,7 +272,7 @@ public partial class EnemySwordsman
         rainReady = localTime + 5f;
         roarStrikeIndex = 0;
         BossSound(BossSfx.Cue.Roar);
-        if (phaseFx != null) phaseFx.Enter();
+        if (phaseFx != null && !IsKeeper) phaseFx.Enter();
         if (bossCamera == null) return;
         float s = transform.lossyScale.x;
         phaseCinematic = true;
@@ -306,6 +306,7 @@ public partial class EnemySwordsman
         EndPhase2Show();
         ClearRain();
         ResetWall();
+        ResetKeeper();
         Vector3 c = transform.position;
         BossBolt(c + new Vector3(2f, 30f, -1f), c, 1.8f, 4); // 보스마다 다른 번개 색
         BossSound(BossSfx.Cue.Death);

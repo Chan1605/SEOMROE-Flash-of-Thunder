@@ -61,7 +61,7 @@ public class EnemyHealthBars : MonoBehaviour
 
         foreach (EnemySwordsman e in EnemySwordsman.Alive)
         {
-            if (e == null || e.IsBoss || !e.CanBeTargeted || byEnemy.ContainsKey(e)) continue;
+            if (e == null || e.IsBoss || e.IsEcho || !e.CanBeTargeted || byEnemy.ContainsKey(e)) continue;
             if (Distance(e) > showDistance) continue;
             byEnemy[e] = Take(e);
         }

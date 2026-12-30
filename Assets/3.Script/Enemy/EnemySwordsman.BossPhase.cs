@@ -84,7 +84,7 @@ public partial class EnemySwordsman
         BossBolt(c + new Vector3(-1.5f, 28f, 1f), c, 1.8f, 4); // 보스마다 다른 번개 색
         BossSound(BossSfx.Cue.Thunder);
         if (bossCamera != null) bossCamera.Shake(0.25f, 0.4f);
-        if (phaseFx != null) phaseFx.Enter(); // 하늘이 먼저 어두워지기 시작
+        if (phaseFx != null && !IsKeeper) phaseFx.Enter(); // 하늘이 먼저 어두워지기 시작
         if (animator.HasState(0, BossGetUpHash)) animator.CrossFadeInFixedTime(BossGetUpHash, 0.2f, 0, 0f);
         DamageEvents.RaiseLabel(c + Vector3.up * 2.6f * transform.lossyScale.y, "다시 일어선다", new Color(1f, 0.3f, 0.25f));
         Log("부활");
@@ -248,7 +248,7 @@ public partial class EnemySwordsman
     {
         if (introRenderers == null) introRenderers = GetComponentsInChildren<Renderer>(true);
         foreach (Renderer r in introRenderers)
-            if (r != null && !(r is ParticleSystemRenderer)) r.forceRenderingOff = !visible;
+            if (r != null && !(r is ParticleSystemRenderer) && !r.TryGetComponent(out GlowDot _)) r.forceRenderingOff = !visible; // 어둠 속의 눈빛은 DarkEyes가 맡음
     }
 
     // 재시작 · 비활성화 때 부활 · 검기 · 등장 상태 정리 (ResetBossSkills · BossSkillsOnDisable에서 부름)

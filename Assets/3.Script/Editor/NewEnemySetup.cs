@@ -7,7 +7,7 @@ using UnityEngine;
 public static class NewEnemySetup
 {
     const string DataFolder = "Assets/11.Data/Enemy/", PrefabFolder = "Assets/2.Model/Prefabs/", MatFolder = "Assets/Resources/Enemy/", GearFolder = "Assets/Resources/Gear/";
-    static readonly string[] Scenes = { "Assets/1.Scene/SanmunForest.unity", "Assets/1.Scene/ThunderGorge.unity" };
+    static readonly string[] Scenes = { "Assets/1.Scene/SanmunForest.unity", "Assets/1.Scene/ThunderGorge.unity", "Assets/1.Scene/DarkTemple.unity" };
     static readonly string[] LowParts = { "bag", "belt", "belt1", "belt2", "fabric", "shirt1", "slips", "trousers1" };
 
     [MenuItem("Tools/Setup/New Enemies")]

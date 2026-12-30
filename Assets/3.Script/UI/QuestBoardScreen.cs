@@ -152,7 +152,7 @@ public class QuestBoardScreen : MonoBehaviour
         int n = 0;
         foreach (Quests.Def d in Quests.All) if (d.region == page) BuildCard(d, n++);
         if (NextPage() == page) return;
-        float x = 900f;
+        float x = Progress.Visited(2) ? 795f : 900f; // 셋이면 왼쪽으로 당겨 뇌철 표시와 겹치지 않게
         for (int i = 0; i < RegionMap.All.Length; i++)
         {
             if (!Progress.Visited(i)) continue;
@@ -161,7 +161,7 @@ public class QuestBoardScreen : MonoBehaviour
             Text t = Label(sheet, RegionMap.All[i].title, UIKit.DisplayFont(font), 34, i == page ? UIKit.Gold : new Color(1f, 1f, 1f, 0.45f), x, 84f, 200f, 50f, TextAnchor.MiddleCenter);
             if (ready) UIKit.Diamond(sheet, x + 186f, 70f, 12f, Seal);
             if (i != page) UIKit.TextButton(t, new Color(1f, 1f, 1f, 0.45f), Color.white, () => Turn(to));
-            x += 210f;
+            x += 205f;
         }
     }
 

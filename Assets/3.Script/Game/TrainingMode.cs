@@ -13,6 +13,8 @@ public class TrainingMode : MonoBehaviour
     [SerializeField] GameObject bossPrefab; // [변경] 보스 1:1용 (Swordsman_Boss)
     [SerializeField] GameObject swordsmanPrefab, chargerPrefab, guardianPrefab, elitePrefab; // [변경] 기술 강탈 도전용
 
+    [SerializeField] GameObject archerPrefab, shadePrefab, shamanPrefab, lampPrefab; // 어둠 시제품용 (Tools/Setup/Dark Yard)
+
     public bool DuelRules { get; set; }
 
     PlayerThunder thunder;
@@ -36,12 +38,18 @@ public class TrainingMode : MonoBehaviour
         BuildHint();
         if (bossPrefab != null) gameObject.AddComponent<BossDuel>().Init(this, bossPrefab, font); // [변경]
         if (HasArena) gameObject.AddComponent<StealArena>().Init(this, swordsmanPrefab, chargerPrefab, guardianPrefab, elitePrefab, font); // [변경] 기술 강탈 도전 (F7)
+        if (HasDarkYard) gameObject.AddComponent<DarkYard>().Init(this, PrefabOf, lampPrefab, font); // 어둠 시제품 (F2)
     }
 
     void OnDestroy()
     {
         if (health != null) health.Died -= OnDied;
     }
+
+    bool HasDarkYard => HasArena && archerPrefab != null && shadePrefab != null && shamanPrefab != null && lampPrefab != null;
+
+    GameObject PrefabOf(char kind) => kind == 'c' ? chargerPrefab : kind == 'g' ? guardianPrefab : kind == 'w' ? elitePrefab
+        : kind == 'a' ? archerPrefab : kind == 'n' ? shadePrefab : kind == 'm' ? shamanPrefab : swordsmanPrefab;
 
     bool HasArena => swordsmanPrefab != null && chargerPrefab != null && guardianPrefab != null && elitePrefab != null;
 
@@ -90,9 +98,10 @@ public class TrainingMode : MonoBehaviour
         Canvas canvas = UIKit.CreateCanvas(transform, "TrainingHint", 20);
         string duel = bossPrefab != null ? "  ·  F5 보스 1:1" + (HasArena ? "  ·  F7 강적 사냥  ·  I 장비창" : "") : ""; // [변경]
         if (HasForest) duel += "  ·  F4 산문 숲";
+        if (HasDarkYard) duel += "  ·  F2 불 꺼진 마당";
         Text t = UIKit.Text(canvas.transform, "연습장  ·  스킬 전부 해금  ·  뇌기 · 궁극기 무한" + duel + "  ·  ESC → QUIT GAME → Main Menu",
             font, 20, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleLeft);
-        UIKit.Place(t.rectTransform, 40f, 40f, 1200f, 30f);
+        UIKit.Place(t.rectTransform, 40f, 40f, 1400f, 30f);
         t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1.5f, -1.5f);
     }
 }

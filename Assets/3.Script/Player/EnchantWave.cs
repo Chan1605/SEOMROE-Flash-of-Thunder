@@ -77,6 +77,7 @@ public class EnchantWave : MonoBehaviour
         float step = speed * boost * Time.deltaTime;
         traveled += step;
         transform.position += direction * step;
+        Darkness.Flash(transform.position);
         float k = Mathf.Clamp01(traveled / range);
         float pop = impact != null ? Mathf.Lerp(impact.launchPop, 1f, Mathf.Clamp01(age / 0.12f)) : 1f;
         transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1.3f, k) * pop; // 날아가며 커짐

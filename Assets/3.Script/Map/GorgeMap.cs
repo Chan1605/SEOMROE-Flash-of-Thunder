@@ -76,7 +76,11 @@ public static class GorgeMap
         gate = Gate, bossYard = Altar, spots = Spots, trails = Trails, groups = Groups, chests = Chests,
         pondCenter = new Vector2(23f, -97f), pondRadius = 5.4f, pondDepth = 0.6f,
         shortcutTrail = 13, shortcutAt = 0.84f, rain = true, health = 1.3f, damage = 1.2f,
-        links = new[] { new Link { spot = Altar, offset = new Vector2(-11f, 9f), scene = "Village", text = "마을로 돌아가기", afterBoss = true } },
+        links = new[]
+        {
+            new Link { spot = Altar, offset = new Vector2(-11f, 9f), scene = "Village", text = "마을로 돌아가기", afterBoss = true },
+            new Link { spot = Altar, offset = new Vector2(11f, 9f), scene = TempleMap.SceneName, text = "불 꺼진 절로", afterBoss = true },
+        },
         storms = new[]
         {
             new Storm { spot = Field, every = 1.5f },

@@ -1,0 +1,196 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45ecd96f2a8443049bb740f73cbcd293, type: 3}
+  m_Name: Temple
+  m_EditorClassIdentifier: Assembly-CSharp::ZoneTheme
+  zoneName: Temple
+  seed: 4
+  origin: {x: 0, y: 0, z: 220}
+  displayNumber: 
+  displayName: "\uBD88 \uAEBC\uC9C4 \uC808"
+  combatRadius: 16
+  wallRadius: 19
+  gateHalfWidth: 3.5
+  gateSouth: 1
+  gateNorth: 1
+  gateEast: 0
+  gateWest: 0
+  strength: 1.4
+  healthStrength: 1.6
+  maxAttackers: 3
+  terrainSize: 110
+  hillHeight: 11
+  hillNoise: 5
+  hillWidth: 18
+  hillRoughness: 1
+  pathMeander: 7
+  corridorFade: 11
+  valleyWidth: 26
+  slopeLayer: {fileID: 8574412962073106934, guid: 380990e4011ae7f468c10aa1fd332b23, type: 2}
+  groundLayer: {fileID: 8574412962073106934, guid: 36273d67e33888e4bbc83a3981f39243, type: 2}
+  arenaLayer: {fileID: 8574412962073106934, guid: 0e6bd9ceeb5bf204c814c5ee7afd2c81, type: 2}
+  roadLayer: {fileID: 8574412962073106934, guid: ef0b183765135b64d80adee5c961998b, type: 2}
+  extraLayer: {fileID: 8574412962073106934, guid: db7bfdeb004c35a45baa5a40a7787b7f, type: 2}
+  extraAmount: 0.7
+  wallRocks:
+  - {fileID: 8745562623447073471, guid: 244fe7240ba55ae4aab622581df24828, type: 3}
+  - {fileID: 1236898795652179981, guid: 4de5798c58a725e45b59a64a9cbae3d8, type: 3}
+  - {fileID: 124529913939545404, guid: c1836178b61f5254cb4a664b29e0d5ab, type: 3}
+  - {fileID: 4296641989554866986, guid: 4874f83364e7c64458dded565ba8ef72, type: 3}
+  - {fileID: 7046631540937994666, guid: fd7869b37f2a04649925a66f439e4d23, type: 3}
+  - {fileID: 3218859338934444687, guid: a99bc79ba00cffc45aac0ca501d572e5, type: 3}
+  - {fileID: 580224869951649583, guid: f2a0834c084ba2c4c946b63903d45b9f, type: 3}
+  - {fileID: 7775791737395211612, guid: cccbc50d35fd3ab4fa5f0f1b5f730051, type: 3}
+  - {fileID: 5440648434039081930, guid: ea3d7c31eacb8344ab6bf393a376a1dc, type: 3}
+  - {fileID: 6608502843660117147, guid: 4cc70b80664d31741b0b2ca8b98274f9, type: 3}
+  - {fileID: 1236898795652179981, guid: d57da85aee64de64ab23b1f75a70f51d, type: 3}
+  - {fileID: 4296641989554866986, guid: eeb4f135518685f4d9440e41a4b41044, type: 3}
+  - {fileID: 3218859338934444687, guid: febdc5bf87c1e6947ade6bc58d6b3d42, type: 3}
+  - {fileID: 7775791737395211612, guid: 6e2f2295e776fcc45879fa27889dfbef, type: 3}
+  - {fileID: 6608502843660117147, guid: 5268ba3c890b23d4f9b7c386790dc252, type: 3}
+  - {fileID: 6624766793370837317, guid: c97a2fa2e2dc11843ba810cffa4df640, type: 3}
+  - {fileID: 646326740325627895, guid: 476ad42ccc496c844ae5bc28eec4e2cc, type: 3}
+  - {fileID: 4832974873636329802, guid: 654ec8a6516083e41b6096fd509d3342, type: 3}
+  wallRockSize: {x: 5, y: 8.5}
+  wallRockSpacing: 0.5
+  innerRocks:
+  - {fileID: 8745562623447073471, guid: e9db796313a828f48ab412f87a39ce7d, type: 3}
+  - {fileID: 124529913939545404, guid: 038bd9bd223f3a442b89926767d57d23, type: 3}
+  - {fileID: 7046631540937994666, guid: 223eb66f7b0f517409d922f5817f5f4a, type: 3}
+  - {fileID: 580224869951649583, guid: 17130dd17581b2849bad3419141fd149, type: 3}
+  - {fileID: 5532175033796687978, guid: 7dea815bdb96a0941af3331c52748988, type: 3}
+  - {fileID: 4832974873636329802, guid: 654ec8a6516083e41b6096fd509d3342, type: 3}
+  - {fileID: 6624766793370837317, guid: c97a2fa2e2dc11843ba810cffa4df640, type: 3}
+  - {fileID: 646326740325627895, guid: 476ad42ccc496c844ae5bc28eec4e2cc, type: 3}
+  innerRockCount: 10
+  innerRockSize: {x: 1.5, y: 3.5}
+  trees:
+  - {fileID: 9046900170786976767, guid: 65926329d063fb84ea4ac2e63a6fcaa4, type: 3}
+  - {fileID: 1653678598776248653, guid: 987094f792fe9f946b536b171a0114c1, type: 3}
+  - {fileID: 1008656033906581803, guid: 47a34fcf711f1d54a9e98658458da727, type: 3}
+  treeHeight: {x: 11, y: 18}
+  treeMinDistance: 3.6
+  treeMaxCount: 200
+  innerTreeCount: 9
+  arenaCover:
+  - {fileID: 8632977291124583399, guid: 9ff96c23a39dbd84ba03d2b381dd8e57, type: 3}
+  - {fileID: 6610836305396197052, guid: 6b3546d09bf439c41ad23f17e6092814, type: 3}
+  - {fileID: 1017519755992989601, guid: 4876a3d6bbfcb224f88d47c87d37c542, type: 3}
+  - {fileID: 5001871497718003202, guid: 7a35ad4df6bb0404493e2f034e968eae, type: 3}
+  - {fileID: 7904806139297608414, guid: c29b094abdec2ef4584066ec9fcc9adf, type: 3}
+  - {fileID: 4392666999026414498, guid: f3e870b1be7d316479a798100e2d68b1, type: 3}
+  - {fileID: 7699990573746492095, guid: ea79ff60ef4fa9348a74a631a20ea791, type: 3}
+  - {fileID: 8998434180395630554, guid: 1b8ac6677a29fde498ebb91416984d3f, type: 3}
+  - {fileID: 6763472690479923836, guid: bd9cbff1db340c848917d3b5dd5ca5b1, type: 3}
+  arenaCoverCount: 30
+  outerCover:
+  - {fileID: 156335607043850256, guid: cc7179a2ce65745459790f57a231a7d8, type: 3}
+  - {fileID: 1298218015822933112, guid: 193204491f653e241bf50074d9dad010, type: 3}
+  - {fileID: 1438085234795581128, guid: 346b6f594aeca8d4fadc83ffc6dc45cb, type: 3}
+  - {fileID: 8657698042794201302, guid: c78e1d16caa745348a389cf7245ec58d, type: 3}
+  - {fileID: 8394742483802959589, guid: b69d396eb5c32be47897887aae3b0348, type: 3}
+  - {fileID: 1078109743426631127, guid: cb105fbabeb70b343a692b3fb09f829e, type: 3}
+  - {fileID: 5305256077440059215, guid: 283a7fd49a90e274f9550368cf6863c0, type: 3}
+  - {fileID: 91063913129398454, guid: d97e5a32d0fecff49905a21d3c0d484d, type: 3}
+  - {fileID: 7903578372507430845, guid: d1eae364af575a340bcdaad47387008a, type: 3}
+  - {fileID: 1141479743118927529, guid: 75204a7297d010041851c9963ef2ea5f, type: 3}
+  - {fileID: 7243209615218423865, guid: 4bf5c9392e6410f4285e07b62126ba5f, type: 3}
+  - {fileID: 8658205388212818215, guid: 083ddbae69cc6814fa0103896e42ca98, type: 3}
+  - {fileID: 436777448057077585, guid: a9e367353bdc80842874b8462a935198, type: 3}
+  - {fileID: 4078363133566476795, guid: ac9b3d5fb19be9944aa2c0521574013a, type: 3}
+  - {fileID: 5272635928067016085, guid: eec61d2e117ee7045b808df231c61985, type: 3}
+  - {fileID: 5234629434988832831, guid: c18aea47e150a5f418d3bc2bff658d28, type: 3}
+  - {fileID: 8883877138817436546, guid: 50a0b309b74f45e498d38c4a879588aa, type: 3}
+  - {fileID: 3042441252523224104, guid: 9fde17705c7d87a46b07b8be7568a25c, type: 3}
+  - {fileID: 8265448719823249627, guid: 7541e6bf3153ea847a65ca3730d8e3a5, type: 3}
+  - {fileID: 7327753942129680265, guid: a1a10f93fdc47bd42b1bd4ae009be546, type: 3}
+  - {fileID: 3949394663649588229, guid: f020b27eb509fe145a33136b891e0bb8, type: 3}
+  - {fileID: 913324945025446953, guid: efcd1ad5fa8af4b469a0a5113b4b665c, type: 3}
+  - {fileID: 4527557193210986240, guid: 6ed0399e12873de489b2265928f57c60, type: 3}
+  - {fileID: 2341899023416037385, guid: cac437221e0551d438ead219d6fc1d5d, type: 3}
+  - {fileID: 3979517459710083468, guid: cd965ac31d93e6940be0386880dd9116, type: 3}
+  - {fileID: 464410871076248215, guid: ceb844af5bf1bd3408d1e1b8747ad709, type: 3}
+  outerCoverCount: 220
+  outerCoverReach: 24
+  landmarks:
+  - {fileID: 5783182582912907754, guid: f6b349ccd8b35534584cc2c355581dec, type: 3}
+  landmarkSize: 9
+  landmarkDistance: 6
+  landmarkStairs:
+  - {fileID: 4092958400285463384, guid: ecfccf94968e80949b4ef519e5ac618e, type: 3}
+  - {fileID: 1390118301574091508, guid: 64a585a920a603e4b825010512b32d83, type: 3}
+  - {fileID: 3830399906593202171, guid: c17ce8b8e382b384a82fa7c450b8339b, type: 3}
+  stairSize: 4
+  stairYaw: 0
+  bridges:
+  - {fileID: 5158281662782830272, guid: d70a820633935104b8bf504e175fcdf8, type: 3}
+  - {fileID: 1275777544054868, guid: 7e884fd1451c07a428c9f1909b0e9ff1, type: 3}
+  - {fileID: 1646584322331726, guid: 132aeb3d0d143d043a97ffeede936510, type: 3}
+  - {fileID: 2297988222817966686, guid: e77c0fa37e23c8f4a98378f53f8ddf3d, type: 3}
+  placeBridges: 0
+  bridgeSpan: 20
+  bridgeClearance: 4
+  pathStones:
+  - {fileID: 941785190359463006, guid: 14a6eb4dc9ba8db4a9677c9351ca67a9, type: 3}
+  - {fileID: 7786443865840404175, guid: ce237b62d7f6817438a1247bfa37b877, type: 3}
+  - {fileID: 3057352852615124494, guid: e04230ebc6319c441938fe622b26dccc, type: 3}
+  - {fileID: 8525558660027328774, guid: 3d334cdd6b63c2d458fe5ae0d04ff9c6, type: 3}
+  - {fileID: 5641905791085168607, guid: a57e48122adef9947bfe9264e4babe12, type: 3}
+  - {fileID: 6982743853160910242, guid: a59498955298fd8499193f8ddb707ed3, type: 3}
+  pathStoneSize: 2.6
+  pathStoneSpacing: 2.4
+  skybox: {fileID: 2100000, guid: 2e020be012784f944892023ece5aa657, type: 2}
+  fog: 1
+  fogColor: {r: 0.66, g: 0.55, b: 0.52, a: 1}
+  fogDensity: 0.011
+  sunColor: {r: 1, g: 0.79, b: 0.6, a: 1}
+  sunEuler: {x: 24, y: -68, z: 0}
+  groundParticles: []
+  groundParticleCount: 8
+  overheadParticles: []
+  detailGrass:
+  - {fileID: 3929650344775280591, guid: 14f2766e188cc23459aaad2fc444b4e3, type: 3}
+  - {fileID: 6610836305396197052, guid: c4e5bdaeb0e4b2142bd3a78eae2917e3, type: 3}
+  - {fileID: 5001871497718003202, guid: 402a9e8eaf27e4342a011bb301b9cf9b, type: 3}
+  - {fileID: 7904806139297608414, guid: af27e409255bbcf4ab0389af5018b247, type: 3}
+  - {fileID: 4392666999026414498, guid: 29ea85cd8eb7dc24e98456eddc59cd0a, type: 3}
+  - {fileID: 4764276725066806957, guid: abaf3caecfa712c4d802198aa6a28f1d, type: 3}
+  detailPlants:
+  - {fileID: 8393467089908909337, guid: 5c60724a86a0aef40a0bfd26574a8f41, type: 3}
+  - {fileID: 7923536399698452489, guid: f8d3cf5911b20fe4f8b0c44abd7acade, type: 3}
+  - {fileID: 7243209615218423865, guid: d8405de406895ec4c817f3f3255f9521, type: 3}
+  - {fileID: 8658205388212818215, guid: badee0537a88af943baf7f6c9498d26e, type: 3}
+  - {fileID: 436777448057077585, guid: 215e61369e3c09e4faac4cecc0892e13, type: 3}
+  - {fileID: 392714924975134322, guid: 3bab133fe9078c24ab55439ad12a8a14, type: 3}
+  detailDensity: 1
+  detailDistance: 70
+  slopeRocks:
+  - {fileID: 4504017761037396265, guid: 1b06da76d47af714987fe5d9c8cccd2d, type: 3}
+  - {fileID: 4959725215719201400, guid: e78ec7c522d90f140a1d3fe6880baa1b, type: 3}
+  - {fileID: 2905298516822638136, guid: 602acd00d7e91464fb89ea42cf419e24, type: 3}
+  - {fileID: 836082558680198667, guid: da89ed28c9fffb34abe3a356881a20e6, type: 3}
+  - {fileID: 5119439453966723518, guid: ebe214359daf176438bf11eb6cecee80, type: 3}
+  - {fileID: 2745197921328881229, guid: 767bc7afbde6729419e7cd54156f6fb9, type: 3}
+  - {fileID: 905553770389063046, guid: 927919c8b4b9ac845b89c0d280ffdc92, type: 3}
+  slopeRockCount: 14
+  reflectionProbe: 1
+  gateColor: {r: 0.55, g: 0.4, b: 0.12, a: 1}
+  barrierColor: {r: 1, g: 0.8, b: 0.4, a: 0.35}
+  gateMaterial: {fileID: 2100000, guid: 5c112baaca4454e4d88d9f4cfcf08c03, type: 2}
+  gateTrimMaterial: {fileID: 2100000, guid: 1ed7998a193c26e459a799e0d62888ca, type: 2}
+  gateBaseMaterial: {fileID: 2100000, guid: 77000f1dc854d29408d5c9deeec24f80, type: 2}
+  ponds: []
+  pondDepth: 0.7
+  waterMaterial: {fileID: 2100000, guid: 9f6aa0a0bf0e6ad4ea6dbe28145cf621, type: 2}
+  pondLayer: {fileID: 0}
+  pondStones: []
+  pondPlants: []
