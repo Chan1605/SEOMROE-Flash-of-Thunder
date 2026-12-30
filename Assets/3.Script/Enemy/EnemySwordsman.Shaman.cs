@@ -5,11 +5,13 @@ using UnityEngine;
 // 주술사(EnemyKind.Shaman): 뒤에 서서 동료에게 번개 옷을 입힘. 혼자 남으면 플레이어 발밑에 벼락을 부름
 //  번개 옷: 받는 피해가 크게 줄고 휘청이지 않음. 주술사와 번개 줄로 이어져 있어 누가 입혔는지 보임
 //  대응: 주술사를 베거나 크게 휘청이게 하면 이어진 적이 모두 무너짐(처형 기회) · 패링과 벼락은 그 적의 옷만 벗김
+//  처형: 받아칠 칼도 화살도 없으므로 크게 휘청이거나(강공격 · 마무리 타 · 제가 부른 벼락) 주문을 외다 맞으면 무너져 처형 기회가 열림
 public partial class EnemySwordsman
 {
     const float VeilReach = 18f, VeilHold = 24f, VeilDamage = 0.25f, VeilCollapse = 2.2f, VeilRest = 9f;
     const float BoltRadius = 2f, BoltDelay = 1f, BoltGap = 0.42f, BoltFoeDamage = 16f; // 끌어들여 맞히면 휘청이되, 주술사가 제 편을 다 쓰러뜨리지는 않게
     const int MaxVeils = 3, Bolts = 3;
+    const float ShamanFall = 2.2f; // 무너져 있는 시간 = 처형 기회
 
     readonly List<EnemySwordsman> links = new List<EnemySwordsman>(); // 내가 옷을 입힌 동료
     EnemySwordsman veiler;                                           // 나에게 옷을 입힌 주술사
@@ -104,6 +106,26 @@ public partial class EnemySwordsman
         }
     }
 
+    // 맞고 무너지는지 (EnterStun). 가벼운 한 대는 주문을 외는 중일 때만
+    bool ShamanFalls(bool heavy) => IsShaman && (heavy || state == State.ShamanCast);
+
+    // 칼에 쓰러질 일격은 한 번 버티고 무너짐: 몸이 약해 한두 번에 죽어도 처형할 틈이 꼭 한 번은 오게
+    //  이어지던 연타에 바로 죽지 않게 SpareTime 동안은 계속 버팀. 일섬 · 빼앗은 기술 · 벼락에는 그대로 쓰러짐
+    const float SpareTime = 0.45f;
+    float spareUntil = -1f;
+    bool spared;
+
+    bool ShamanEndures(DamageInfo info)
+    {
+        if (!IsShaman || info.InstantKill || info.ForceKill || info.Lightning || info.Launch > 0f || info.Slam) return false;
+        if (info.Weight != AttackWeight.Light && info.Weight != AttackWeight.Heavy || health - info.Damage > 0f) return false;
+        if (state == State.Airborne || state == State.Downed || state == State.Executed) return false;
+        if (spared) return localTime < spareUntil;
+        spared = true;
+        spareUntil = localTime + SpareTime;
+        return true;
+    }
+
     // ===== 이어진 줄이 끊어짐 =====
     void BreakLinks(bool collapse)
     {
@@ -130,6 +152,7 @@ public partial class EnemySwordsman
         if (veiler == null) return;
         veiler.links.Remove(this);
         veiler = null;
+        KindSound("Foe/shatter", transform.position, 0.5f);
         StealFx.Clash(transform.position + Vector3.up * 1.2f, 1.4f, 0.35f, StealFx.Blue);
     }
 
@@ -152,7 +175,6 @@ public partial class EnemySwordsman
         {
             DropVeil();
             Die();
-        KindSound("Foe/shatter", transform.position, 0.5f);
         }
         return true;
     }

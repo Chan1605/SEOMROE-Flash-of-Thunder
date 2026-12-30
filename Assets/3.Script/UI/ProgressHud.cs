@@ -69,12 +69,36 @@ public class ProgressHud : MonoBehaviour
             lines[n].text = Journey.Goal;
             lines[n++].color = Road;
         }
+        // 지금 있는 지역의 의뢰부터 하나씩, 보고할 것이 많으면 한 줄로, 다른 지역 것은 몇 개인지만. 마을에서는 모두
+        int here = RegionDirector.Instance != null ? RegionDirector.Instance.Land.Index : -1, other = 0;
+        Quests.Def[] done = System.Array.FindAll(Quests.All, d => Quests.State(d.id) == QuestState.Ready);
+        int room = lines.Length - 1 - (done.Length == 0 ? 0 : done.Length <= 2 ? done.Length : 1); // 보고 줄과 나머지 줄 자리
         foreach (Quests.Def d in Quests.All)
         {
-            QuestState s = Quests.State(d.id);
-            if (s != QuestState.Taken && s != QuestState.Ready || n >= lines.Length) continue;
-            lines[n].text = s == QuestState.Ready ? $"{d.title}  ·  마을에 보고" : Quests.Goal(d);
-            lines[n++].color = s == QuestState.Ready ? Ready : Muted;
+            if (Quests.State(d.id) != QuestState.Taken) continue;
+            if (here >= 0 && d.region != here || n >= room)
+            {
+                other++;
+                continue;
+            }
+            lines[n].text = Quests.Goal(d);
+            lines[n++].color = Muted;
+        }
+        if (done.Length > 2)
+        {
+            lines[n].text = $"마을에 보고할 의뢰 {done.Length}";
+            lines[n++].color = Ready;
+        }
+        else
+            foreach (Quests.Def d in done)
+            {
+                lines[n].text = $"{d.title}  ·  마을에 보고";
+                lines[n++].color = Ready;
+            }
+        if (other > 0)
+        {
+            lines[n].text = here >= 0 ? $"다른 지역 의뢰 {other}" : $"그 밖의 의뢰 {other}";
+            lines[n++].color = new Color(Muted.r, Muted.g, Muted.b, 0.55f);
         }
         Bottom = n == 0 ? 0f : Top + 25f + n * 30f;
         for (; n < lines.Length; n++) lines[n].text = "";

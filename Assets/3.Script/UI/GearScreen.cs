@@ -11,8 +11,9 @@ using UnityEngine.UI;
 public class GearScreen : MonoBehaviour
 {
     const float ViewX = 70f, ViewW = 440f, ViewH = 800f, MidY = 570f;
-    const float GridX = 560f, CellW = 176f, CellH = 164f, CellGap = 14f, RowTop = 200f, RowStep = 204f;
-    const float InfoX = 1370f, InfoW = 480f;
+    const float GridX = 560f, CellMax = 176f, CellH = 164f, CellGap = 14f, RowTop = 200f, RowStep = 204f;
+    const float InfoX = 1370f, InfoW = 480f, InfoGap = 30f;
+    static float CellW = CellMax; // 한 칸 폭: 가장 많은 줄이 설명 창에 닿지 않게 좁힘 (FitCells)
     const int PreviewLayer = 31; // 이름 없는 레이어: 창이 열린 동안 플레이어만 비추려고 잠시 씀
     static readonly Color Panel = new Color(0.07f, 0.09f, 0.12f, 0.96f);
     static readonly Color PanelDim = new Color(0.05f, 0.06f, 0.08f, 0.8f);
@@ -26,7 +27,7 @@ public class GearScreen : MonoBehaviour
         public Gear.Def def;
         public RectTransform rect;
         public Image border, icon;
-        public Text name, tag;
+        public Text name, tag, level;
     }
 
     readonly List<Cell> cells = new List<Cell>();
@@ -135,9 +136,9 @@ public class GearScreen : MonoBehaviour
         bool off = Gear.IsWorn(id);
         if (off) Gear.TakeOff(d.slot);
         else Gear.Wear(id);
+        Sfx.Ui("equip", off ? 0.4f : 0.6f, off ? 0.82f : 1f);
         Tag(); // 새로 켜진 부위도 비추게
         Refresh();
-        Sfx.Ui("equip", off ? 0.4f : 0.6f, off ? 0.82f : 1f);
     }
 
     const string ResetLabel = "모은 장비 비우기 (시험용)";
@@ -218,9 +219,18 @@ public class GearScreen : MonoBehaviour
         view.transform.SetPositionAndRotation(center + dir * 5.4f + Vector3.up * 0.3f, Quaternion.LookRotation(-dir * 5.4f - Vector3.up * 0.3f, Vector3.up));
     }
 
+    // 장비가 늘어도 설명 창과 겹치지 않게
+    static void FitCells()
+    {
+        int most = 1;
+        for (int s = 0; s < Gear.SlotCount; s++) most = Mathf.Max(most, System.Array.FindAll(Gear.All, d => d.slot == (GearSlot)s).Length);
+        CellW = Mathf.Min(CellMax, (InfoX - InfoGap - GridX - (most - 1) * CellGap) / most);
+    }
+
     // ===== 화면 =====
     void Build()
     {
+        FitCells();
         UIKit.EnsureEventSystem();
         stats = player.GetComponent<PlayerStats>();
         health = player.GetComponent<PlayerHealth>();
@@ -278,8 +288,15 @@ public class GearScreen : MonoBehaviour
         UIKit.Stretch(cell.border.rectTransform);
         cell.icon = UIKit.Image(back.transform, GearIcons.Get(d.slot), Color.white);
         cell.icon.raycastTarget = false;
-        UIKit.Place(cell.icon.rectTransform, (CellW - 88f) * 0.5f, 66f, 88f, 88f);
-        cell.name = Label(back.transform, "", 21, Color.white, 0f, 136f, CellW, 30f, TextAnchor.MiddleCenter);
+        float icon = Mathf.Min(88f, CellW - 24f);
+        UIKit.Place(cell.icon.rectTransform, (CellW - icon) * 0.5f, 70f, icon, icon);
+        cell.name = Label(back.transform, "", 21, Color.white, 5f, 136f, CellW - 10f, 30f, TextAnchor.MiddleCenter);
+        cell.name.horizontalOverflow = HorizontalWrapMode.Wrap; // 긴 이름은 칸에 맞게 작게
+        cell.name.verticalOverflow = VerticalWrapMode.Truncate;
+        cell.name.resizeTextForBestFit = true;
+        cell.name.resizeTextMinSize = 12;
+        cell.name.resizeTextMaxSize = 21;
+        cell.level = Label(back.transform, "", 17, Color.white, 12f, 18f, 60f, 24f, TextAnchor.MiddleLeft);
         cell.tag = Label(back.transform, "", 17, UIKit.Gold, 0f, 18f, CellW - 12f, 24f, TextAnchor.MiddleRight);
 
         Button button = back.gameObject.AddComponent<Button>();
@@ -297,7 +314,8 @@ public class GearScreen : MonoBehaviour
             c.name.text = owned ? c.def.name : "?";
             c.name.color = owned ? Color.white : Muted;
             c.tag.text = Gear.IsWorn(c.def.id) ? "장착" : Gear.IsNew(c.def.id) ? "새 장비" : "";
-            if (owned && Gear.Level(c.def.id) > 0) c.name.text += Gear.Level(c.def.id) == 1 ? "  <color=#ffd98a>◆</color>" : "  <color=#8fd8ff>◆◆</color>";
+            int level = owned ? Gear.Level(c.def.id) : 0;
+            c.level.text = level == 0 ? "" : level == 1 ? "<color=#ffd98a>◆</color>" : "<color=#8fd8ff>◆◆</color>";
         }
 
         Gear.Def d = hovered.def;

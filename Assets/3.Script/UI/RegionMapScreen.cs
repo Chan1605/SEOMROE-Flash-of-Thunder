@@ -15,6 +15,7 @@ public class RegionMapScreen : MonoBehaviour
     static readonly Color Muted = new Color(0.72f, 0.76f, 0.83f), Fire = new Color(1f, 0.6f, 0.25f), Foe = new Color(1f, 0.36f, 0.28f), HiddenColor = new Color(0.62f, 0.95f, 0.75f);
 
     static readonly Color QuestColor = new Color(0.55f, 0.8f, 1f);
+    static readonly Color StoneColor = new Color(0.36f, 0.56f, 1f); // 뇌석: 의뢰 표식과 헷갈리지 않게 더 짙은 파랑
 
     RegionDirector region;
     Font font;
@@ -26,6 +27,8 @@ public class RegionMapScreen : MonoBehaviour
     Vector3 lastSeen = Vector3.one * 9999f;
     Canvas canvas;
     RectTransform sheet;
+    readonly List<(Text text, Vector2 at)> names = new List<(Text, Vector2)>(); // 지도 위 이름들. 다 놓은 뒤 겹치지 않게 비킴 (Spread)
+    readonly List<Rect> marks = new List<Rect>();
     int openedFrame;
     bool closing;
     static Sprite arrow;
@@ -204,13 +207,16 @@ public class RegionMapScreen : MonoBehaviour
             Count("켠 석등", region.Dark.LitCount, region.Dark.FieldCount, new Color(1f, 0.72f, 0.36f));
             Legend(new Color(0.4f, 0.55f, 0.8f), "꺼진 석등", 868f);
         }
+        else if (land.stones.Length > 0) Legend(StoneColor, "뇌석", 868f);
         Legend(Fire, region.Dark != null ? "화톳불 · 켠 석등" : "화톳불", 700f);
         Legend(UIKit.Gold, "상자", 742f);
         Legend(Foe, "강적", 784f);
         Legend(QuestColor, "맡은 의뢰", 826f);
         Line("M · ESC  닫기", font, 22, new Color(1f, 1f, 1f, 0.5f), 130f, 950f);
 
-        sheet = Rect("Sheet", canvas.transform);
+        names.Clear();
+        marks.Clear();
+        sheet = NewRect("Sheet", canvas.transform);
         UIKit.Place(sheet, 760f, 540f, View, View);
         Raw(picture);
         Raw(fog);
@@ -249,7 +255,7 @@ public class RegionMapScreen : MonoBehaviour
         foreach (RegionMap.Stone s in land.stones)
         {
             Vector2 at = land.spots[s.spot].at + s.offset;
-            if (Seen(at)) Mark(at, 9f, QuestColor);
+            if (Seen(at)) Mark(at, 9f, StoneColor);
         }
         for (int i = 0; region.Dark != null && i < land.lamps.Length; i++) // 석등: 켜진 것은 불빛, 꺼진 것은 찾았을 때만 푸르게
         {
@@ -270,6 +276,7 @@ public class RegionMapScreen : MonoBehaviour
             if (Seen(gate)) Label(region.DoorOpen ? "지름길" : "닫힌 문", gate, 18, region.DoorOpen ? HiddenColor : Muted);
         }
 
+        Spread();
         Image me = UIKit.Image(sheet, Arrow(), new Color(0.55f, 0.88f, 1f));
         At(me.rectTransform, Flat(region.Player.position), 34f, 34f);
         me.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -region.Player.eulerAngles.y);
@@ -284,7 +291,7 @@ public class RegionMapScreen : MonoBehaviour
 
     static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
 
-    RectTransform Rect(string name, Transform parent)
+    RectTransform NewRect(string name, Transform parent)
     {
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(parent, false);
@@ -293,7 +300,7 @@ public class RegionMapScreen : MonoBehaviour
 
     void Raw(Texture texture)
     {
-        RectTransform r = Rect("Layer", sheet);
+        RectTransform r = NewRect("Layer", sheet);
         UIKit.Stretch(r);
         var image = r.gameObject.AddComponent<RawImage>();
         image.texture = texture;
@@ -326,6 +333,52 @@ public class RegionMapScreen : MonoBehaviour
         At(i.rectTransform, at, size, size);
         i.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         i.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+        Vector2 c = Spot(at);
+        float half = size * 0.7f; // 마름모라 대각선이 폭
+        marks.Add(new Rect(c.x - half, c.y - half, half * 2f, half * 2f));
+    }
+
+    Vector2 Spot(Vector2 world) => (world / land.size + Vector2.one * 0.5f) * View; // 지도 위 자리 (왼쪽 아래 기준 픽셀)
+
+    // 이름을 놓을 만한 자리: 제자리부터 위아래 한두 줄, 옆으로 반쯤
+    static readonly Vector2[] Shifts =
+    {
+        Vector2.zero, new Vector2(0f, -1f), new Vector2(0f, 1f), new Vector2(0.3f, 0f), new Vector2(-0.3f, 0f), new Vector2(0.6f, 0f), new Vector2(-0.6f, 0f),
+        new Vector2(0f, -2f), new Vector2(0f, 2f), new Vector2(0.5f, -1f), new Vector2(-0.5f, -1f), new Vector2(0.5f, 1f), new Vector2(-0.5f, 1f)
+    };
+
+    // 먼저 놓은 이름(찾은 곳이 가장 먼저)과 겹치면 가까운 빈자리로 비킴. 표식은 되도록 가리지 않게
+    void Spread()
+    {
+        var placed = new List<Rect>();
+        foreach ((Text text, Vector2 at) in names)
+        {
+            Vector2 c = Spot(at), move = Vector2.zero;
+            float w = text.preferredWidth + 8f, h = text.fontSize + 5f, least = float.MaxValue;
+            Rect spot = default;
+            foreach (Vector2 s in Shifts)
+            {
+                Vector2 to = new Vector2(s.x * w, s.y * h);
+                var r = new Rect(c.x + to.x - w * 0.5f, c.y + to.y - h * 0.5f, w, h);
+                float cost = to.magnitude * 4f;
+                foreach (Rect p in placed) cost += Shared(r, p) * 20f;
+                foreach (Rect m in marks) cost += Shared(r, m);
+                if (r.xMin < 4f || r.yMin < 4f || r.xMax > View - 4f || r.yMax > View - 4f) cost += 5000f;
+                if (cost >= least) continue;
+                least = cost;
+                move = to;
+                spot = r;
+            }
+            text.rectTransform.anchoredPosition = move;
+            text.transform.SetAsLastSibling(); // 표식보다 위
+            placed.Add(spot);
+        }
+    }
+
+    static float Shared(Rect a, Rect b)
+    {
+        float w = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin), h = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+        return w > 0f && h > 0f ? w * h : 0f;
     }
 
     void Label(string text, Vector2 at, int size, Color color)
@@ -333,6 +386,7 @@ public class RegionMapScreen : MonoBehaviour
         Text t = UIKit.Text(sheet, text, font, size, color, TextAnchor.MiddleCenter);
         At(t.rectTransform, at, 340f, size + 16f);
         t.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+        names.Add((t, at));
     }
 
     static Sprite Arrow()

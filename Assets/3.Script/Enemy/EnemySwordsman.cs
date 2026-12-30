@@ -430,7 +430,8 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         info = SoftenExecution(ResistKill(Lighten(info))); // 켜진 석등 곁에서는 더 아픔 · 정예 · 방패병 · 돌격병은 섬뢰일도에, 수문장은 처형에도 즉사하지 않음
 
         DamageEvents.Raise(transform.position + Vector3.up * 2f, info); // 데미지 숫자
-        health -= info.Damage;
+        bool endured = ShamanEndures(info);
+        health = endured ? 1f : health - info.Damage;
         Bleed(info, info.InstantKill || health <= 0f); // 출혈 이펙트
 
         if (info.InstantKill || health <= 0f)
@@ -455,7 +456,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         Flash(hitColor);
         if (TryAirReaction(info)) return HitResult.Hit; // 띄우기 → 떠오름, 내려찍기 충격파 → 넘어짐
 
-        bool heavy = exhausted || info.Weight != AttackWeight.Light || info.Damage >= data.HeavyDamageThreshold; // 돌격 뒤 탈진 중엔 항상 강경직
+        bool heavy = exhausted || endured || info.Weight != AttackWeight.Light || info.Damage >= data.HeavyDamageThreshold; // 돌격 뒤 탈진 중엔 항상 강경직
         HitStop(heavy); // 경직되는 피격도 이 적만 아주 짧게 멈춤
         EnterStun(heavy, info.Direction);
         return HitResult.Hit;
@@ -476,6 +477,12 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         currentAttack = null;
         ClearPerilous();
         DropVeil(); // 패링으로 휘청이면 번개 옷도 벗겨짐
+        bool fell = ShamanFalls(heavy), broken = fell && state == State.ShamanCast;
+        if (fell)
+        {
+            heavy = true;
+            overrideDuration = Mathf.Max(overrideDuration, ShamanFall);
+        }
         windupScale = 1f;
         lunging = false;
 
@@ -497,6 +504,8 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         // 경직이 풀리자마자 바로 휘두르지 않도록 최소 예고 시간을 다시 보장
         attackReadyTime = Mathf.Max(attackReadyTime, localTime + stunDuration);
         SetState(State.Stun);
+        if (fell) OpenExecution(stunDuration);
+        if (broken) DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.4f, "주문이 끊겼다", DamageEvents.BreakColor);
         Log($"{(heavy ? "강" : "약")} 경직 {stunDuration:F2}초 (체력 {health})");
     }
 
@@ -512,6 +521,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         BossOnDie();
         if (!executed) animator.CrossFadeInFixedTime(DeathHash, 0.05f, 0, 0f); // 처형 짝 모션에 쓰러지는 동작이 들어 있음
         SetState(State.Dead);
+        if (sfx == null) Sfx.At("Foe/fall", transform.position, 0.55f, 1f, 0.35f); // 땅에 닿을 때쯤
         Log("사망");
         OnDeathTactics(); // 맞은 방향으로 미끄러지며 쓰러짐 · 웨이브 마지막 적은 짧은 슬로
         Died?.Invoke(this);
@@ -521,7 +531,6 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
 
     void Respawn()
     {
-        if (sfx == null) Sfx.At("Foe/fall", transform.position, 0.55f, 1f, 0.35f); // 땅에 닿을 때쯤
         transform.SetPositionAndRotation(homePosition, homeRotation);
         controller.enabled = true;
         health = data.MaxHealth * healthScale;
@@ -529,6 +538,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         attackReadyTime = localTime + 1f;
         exhausted = false;
         executed = false;
+        spared = false;
         executableUntil = -1f;
         ResetAirState();
         InitGuard();
@@ -543,6 +553,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     {
         swingActive = true;
         BossSound(BossSfx.Cue.Swing);
+        if (sfx == null) KindSound("Foe/swing", transform.position + Vector3.up, 0.5f); // 일반 적의 칼
         if (IsWaveAttack(currentAttack)) // 보스 검기: 칼 판정 대신 날아가는 참격
         {
             FireWave();
@@ -553,7 +564,6 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         bool perilous = IsPerilousAttack(currentAttack); // 위험 공격: 패링 불가 · 더 아프고 넘어뜨림
         weapon.BeginSwing(new DamageInfo
         {
-        if (sfx == null) KindSound("Foe/swing", transform.position + Vector3.up, 0.5f); // 일반 적의 칼
             Attacker = gameObject,
             Damage = currentAttack.Damage * DamageMul * (perilous ? data.PerilousDamageScale : 1f),
             PostureDamage = currentAttack.PostureDamage,

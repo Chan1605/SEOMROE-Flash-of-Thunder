@@ -17,7 +17,7 @@ public static class UIKit
         var scaler = go.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 16:10 · 21:9에서도 1920x1080 자리가 모두 화면 안에 들어오게
         go.AddComponent<GraphicRaycaster>();
         return canvas;
     }

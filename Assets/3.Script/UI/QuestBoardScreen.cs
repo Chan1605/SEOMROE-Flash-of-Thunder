@@ -132,7 +132,7 @@ public class QuestBoardScreen : MonoBehaviour
             UIKit.Place(seam.rectTransform, 0f, i * (CardH * 2f + GapY + 92f) / 6f, CardW * 3f + GapX * 2f + 120f, 3f);
         }
         Label(root, "의뢰판", UIKit.DisplayFont(font), 56, UIKit.Gold, Left - 56f, 78f, 400f, 74f, TextAnchor.MiddleLeft);
-        Label(root, NextPage() == page ? "클릭  맡기 · 보고      E · ESC  닫기" : "클릭  맡기 · 보고    Tab  다른 지역    E · ESC  닫기", font, 20, new Color(1f, 1f, 1f, 0.55f), Left + 190f, 88f, 600f, 30f, TextAnchor.MiddleLeft);
+        Label(root, NextPage() == page ? "클릭  맡기 · 보고      E · ESC  닫기" : "클릭  맡기 · 보고    Tab  다른 지역    E · ESC  닫기", font, 20, new Color(1f, 1f, 1f, 0.55f), Left - 56f, 1048f, 700f, 30f, TextAnchor.MiddleLeft); // 판 아래: 위쪽은 지역 이름 자리
         UIKit.Diamond(root, 1420f, 86f, 17f, IronDrop.IronColor);
         iron = Label(root, "", font, 26, Color.white, 1444f, 86f, 160f, 36f, TextAnchor.MiddleLeft);
         UIKit.Diamond(root, 1600f, 86f, 17f, IronDrop.MarkColor);
@@ -154,14 +154,16 @@ public class QuestBoardScreen : MonoBehaviour
         int n = 0;
         foreach (Quests.Def d in Quests.All) if (d.region == page) BuildCard(d, n++);
         if (NextPage() == page) return;
-        bool four = Progress.Visited(3);
-        float x = four ? 775f : Progress.Visited(2) ? 795f : 900f, step = four ? 150f : 205f; // 셋 넘으면 왼쪽으로 당기고 좁혀서 뇌철 표시와 겹치지 않게
+        int open = 0;
+        for (int i = 0; i < RegionMap.All.Length; i++) if (Progress.Visited(i)) open++;
+        const float tabsLeft = 470f, tabsRight = 1390f; // 제목과 뇌철 표시 사이
+        float step = Mathf.Min(225f, (tabsRight - tabsLeft) / open), x = tabsRight - step * open;
         for (int i = 0; i < RegionMap.All.Length; i++)
         {
             if (!Progress.Visited(i)) continue;
             int to = i;
             bool ready = System.Array.Exists(Quests.All, d => d.region == to && Quests.State(d.id) == QuestState.Ready);
-            Text t = Label(sheet, RegionMap.All[i].title, UIKit.DisplayFont(font), four ? 27 : 34, i == page ? UIKit.Gold : new Color(1f, 1f, 1f, 0.45f), x, 84f, step - 5f, 50f, TextAnchor.MiddleCenter);
+            Text t = Label(sheet, RegionMap.All[i].title, UIKit.DisplayFont(font), Mathf.Min(34, (int)(step * 0.16f)), i == page ? UIKit.Gold : new Color(1f, 1f, 1f, 0.45f), x, 84f, step - 5f, 50f, TextAnchor.MiddleCenter);
             if (ready) UIKit.Diamond(sheet, x + step - 19f, 70f, 12f, Seal);
             if (i != page) UIKit.TextButton(t, new Color(1f, 1f, 1f, 0.45f), Color.white, () => Turn(to));
             x += step;

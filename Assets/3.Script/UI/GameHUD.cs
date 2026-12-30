@@ -97,6 +97,8 @@ public class GameHUD : MonoBehaviour
 
     void Awake()
     {
+        CanvasScaler scaler = GetComponentInParent<CanvasScaler>();
+        if (scaler != null) scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 코드로 만든 화면(UIKit)과 같은 배율이라야 16:10 · 21:9에서도 칸이 어긋나지 않음
         if (health == null) health = FindAnyObjectByType<PlayerHealth>();
         if (skill == null) skill = FindAnyObjectByType<PlayerSkill>();
         if (thunderSource == null) thunderSource = FindAnyObjectByType<PlayerThunder>();
