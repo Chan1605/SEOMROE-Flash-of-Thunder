@@ -398,7 +398,14 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
     // 즉사 저항: 섬뢰일도 즉사를 최대 체력 비율 피해로 바꿈 (궁극기 ForceKill · 처형은 그대로)
     DamageInfo ResistKill(DamageInfo info)
     {
-        if (!info.InstantKill || info.ForceKill || info.Weight == AttackWeight.Execution || data == null || !data.ResistInstantKill) return info;
+        if (!info.InstantKill || info.ForceKill || info.Weight == AttackWeight.Execution || data == null) return info;
+        if (skillKillDamage > 0f && !IsBoss) // 이름 있는 강적
+        {
+            info.InstantKill = false;
+            info.Damage = Mathf.Round(data.MaxHealth * healthScale * skillKillDamage);
+            return info;
+        }
+        if (!data.ResistInstantKill) return info;
         info.InstantKill = false;
         info.Damage = Mathf.Max(info.Damage, data.MaxHealth * healthScale * data.InstantKillDamageRatio);
         return info;

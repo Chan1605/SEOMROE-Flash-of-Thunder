@@ -23,7 +23,7 @@ public class RegionDirector : MonoBehaviour
 
     public static RegionDirector Instance { get; private set; }
 
-    const float LeaderExecution = 0.45f;
+    const float LeaderExecution = 0.25f, LeaderSkill = 0.15f; // 이름 있는 강적이 처형 한 번 · 비틀거릴 때 Q 한 번에 잃는 최대 체력 비율
     const float DeathDelay = 2.6f, UseRange = 2.4f, DoorRange = 3.4f, ExitRange = 2.6f;
     const int StartPoints = 3;
     public const string TownReturn = "VillagePortals/Portal_Forest/Arrive"; // 마을에서 서는 자리
@@ -281,7 +281,7 @@ public class RegionDirector : MonoBehaviour
         if (e == null) return;
         if (band.pack.Engaged)
         {
-            e.ShowAsBoss(LeaderName(band), LeaderExecution);
+            e.ShowAsBoss(LeaderName(band), LeaderExecution, LeaderSkill);
             if (!band.met || band.data.boss) Show(LeaderName(band), band.data.boss ? "결계가 닫혔다" : "이름 있는 강적", Danger, 3f);
             band.met = true;
         }
