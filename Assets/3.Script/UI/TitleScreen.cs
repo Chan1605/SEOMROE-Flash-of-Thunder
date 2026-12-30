@@ -31,7 +31,7 @@ public class TitleScreen : MonoBehaviour
     [SerializeField] AudioClip[] thunderClips; // 번개가 번쩍일 때 하나씩. 비어 있으면 Resources/Audio/Title/title_thunder_*
     [SerializeField, Range(0f, 1f)] float thunderVolume = 0.8f;
     [SerializeField] string tutorialScene = "Tutorial";
-    [SerializeField] string mainScene = "InGame";
+
     [SerializeField] string trainingScene = "Training";
     [SerializeField] string villageScene = "Village"; // START GAME → 마을
     [SerializeField] Color accent = new Color(0.95f, 0.8f, 0.45f);
@@ -292,7 +292,7 @@ public class TitleScreen : MonoBehaviour
     void LoadGame()
     {
         if (!SaveGame.Load()) return;
-        Go(Application.CanStreamedLevelBeLoaded(villageScene) ? villageScene : mainScene, true);
+        Go(villageScene, true);
     }
 
     void ShowMenu()

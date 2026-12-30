@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // HUD Navigation System 연결
-//  - 나침반 바(상단 중앙): 방위 + 구역 돌파 후 출구 목표와 거리
+//  - 나침반 바(상단 중앙): 방위 + 목표(ObjectiveBeacon)와 거리
 //  - 레이더(좌상단): 주변 적 위치
 //  - 화면 밖 표시: 시야 밖 적은 화면 가장자리에 화살표 (기획서 17번 "화면 밖 공격은 방향 표시")
 //  - 미니맵은 맵 텍스처가 없어 끔
@@ -19,13 +19,13 @@ public static class HUDNavigationSetup
     const string EnemyPrefabPath = "Assets/2.Model/Prefabs/Swordsman.prefab";
     const string SystemName = "HUD Navigation System";
     const string CanvasName = "HUD Navigation Canvas";
-    const string ObjectiveName = "Objective_Exit";
+
 
     // [변경] 나침반 눈금 후보 (투명 배경이 있는 첫 번째를 사용)
     static readonly string[] CompassTextures = { "Compass_Minimal", "Compass_Simple", "Compass_RPG", "Compass_Shooter", "Compass_Flight" };
 
     static readonly Color EnemyColor = new Color(1f, 0.32f, 0.25f);
-    static readonly Color ObjectiveColor = new Color(0.95f, 0.8f, 0.45f);
+
 
     [MenuItem("Tools/Setup/HUD Navigation")]
     static void Run()
@@ -59,7 +59,7 @@ public static class HUDNavigationSetup
             s.useRadarHeightSystem = false;
         });
 
-        HUDNavigationElementSettings objectiveSettings = GetOrCreateSettings(ObjectiveSettingsPath, s =>
+        GetOrCreateSettings(ObjectiveSettingsPath, s => // 포탈 · 목표 표식(ObjectiveBeacon)이 씀
         {
             s.Prefabs = new HNSPrefabs { RadarPrefab = radar, CompassBarPrefab = compass, IndicatorPrefab = indicator };
             s.ignoreCompassBarRadius = true;
@@ -81,10 +81,10 @@ public static class HUDNavigationSetup
         GetOrAdd<HNSPlayerCamera>(cam.gameObject);
 
         SetupEnemyPrefab(enemySettings);
-        int zones = SetupZoneObjectives(objectiveSettings);
+
 
         EditorSceneManager.MarkSceneDirty(player.gameObject.scene);
-        Debug.Log($"[HUDNavSetup] 완료 · 나침반·레이더·화면 밖 표시 연결, 구역 목표 {zones}개");
+        Debug.Log($"[HUDNavSetup] 완료 · 나침반·레이더·화면 밖 표시 연결");
     }
 
     // 에셋 기본 캔버스는 1280x720 기준. 우리 HUD(1920x1080)와 같은 비율로 커지도록 Match만 0.5로 맞추고 레이더를 좌상단으로 옮김
@@ -213,36 +213,6 @@ public static class HUDNavigationSetup
         SetColor(GetOrAdd<NavTarget>(root), EnemyColor);
         PrefabUtility.SaveAsPrefabAsset(root, EnemyPrefabPath);
         PrefabUtility.UnloadPrefabContents(root);
-    }
-
-    // 구역마다 출구 문 바로 바깥에 목표 표식. Generated 밖(구역 루트 아래)에 두어 맵을 다시 생성해도 유지됨
-    static int SetupZoneObjectives(HUDNavigationElementSettings settings)
-    {
-        int count = 0;
-        foreach (ZoneArena arena in Object.FindObjectsByType<ZoneArena>(FindObjectsSortMode.None))
-        {
-            Transform gate = arena.transform.Find("Generated/Gate_Exit");
-            if (gate == null) continue;
-
-            Transform old = arena.transform.Find(ObjectiveName);
-            if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
-
-            var marker = new GameObject(ObjectiveName);
-            Undo.RegisterCreatedObjectUndo(marker, "Zone Objective");
-            marker.transform.SetParent(arena.transform, false);
-            marker.transform.position = gate.position + Vector3.up * 2.5f + Vector3.forward * 2f;
-            marker.AddComponent<HUDNavigationElement>().Settings = settings;
-            SetColor(marker.AddComponent<NavTarget>(), ObjectiveColor);
-            marker.SetActive(false);
-
-            var objective = GetOrAdd<ZoneObjective>(arena.gameObject);
-            var so = new SerializedObject(objective);
-            so.FindProperty("arena").objectReferenceValue = arena;
-            so.FindProperty("marker").objectReferenceValue = marker;
-            so.ApplyModifiedProperties();
-            count++;
-        }
-        return count;
     }
 
     static HUDNavigationElementSettings GetOrCreateSettings(string path, System.Action<HUDNavigationElementSettings> init)

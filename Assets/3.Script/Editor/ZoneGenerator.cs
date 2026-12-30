@@ -7,15 +7,11 @@ using UnityEngine.Rendering;
 
 // 규칙 기반 구역 생성: ZoneTheme 값으로 지형·바위 벽·나무·문·분위기를 만든다.
 // 생성물은 <구역>/Generated 아래에만 두고 다시 생성할 때 통째로 교체 → 직접 배치한 오브젝트는 <구역> 아래 다른 자식에 두면 유지됨
-// 구역들은 한 씬에서 북쪽(+Z)으로 지형 크기만큼 이어 붙임. 입구(남)·출구(북) 길이 그대로 구역 사이 연결 길이 됨
+// 쓰는 곳: 시련의 터(이 파일의 메뉴) · 마을 · 수련장 · 연습장(각 셋업이 Generate를 부름). 탐색 지역은 RegionBuilder가 만듦
 public static class ZoneGenerator
 {
     const string DataFolder = "Assets/11.Data/Zone";
-    const string Zone1ThemePath = DataFolder + "/Zone1_Sanmun.asset";
-    const string Zone2ThemePath = DataFolder + "/Zone2_Forest.asset";
-    const string Zone3ThemePath = DataFolder + "/Zone3_Trial.asset"; // 시련의 터 (끝없는 웨이브)
-    const string TempleThemePath = DataFolder + "/Zone3_Temple.asset";
-    const string BossThemePath = DataFolder + "/Zone4_Boss.asset"; // 보스 구역 (폐사찰과 시련의 터 사이) // 구역 3 폐사찰 (시련의 터 앞에 끼움)
+    const string TrialThemePath = DataFolder + "/Zone3_Trial.asset"; // 시련의 터 (끝없는 웨이브)
     const string ElitePrefabPath = "Assets/2.Model/Prefabs/Swordsman_Elite.prefab";
     const string GuardianPrefabPath = "Assets/2.Model/Prefabs/Swordsman_Guardian.prefab";
     const string ChargerPrefabPath = "Assets/2.Model/Prefabs/Swordsman_Charger.prefab";
@@ -27,57 +23,28 @@ public static class ZoneGenerator
     const float SeamHeight = 8f;
     const float SeamBand = 8f;
 
-    // 구역 순서 = 배치 순서 (구역 3·보스는 테마만 추가하면 됨)
-    // waves: 웨이브별 검병 수 (기획서 20번: 구역 1은 2웨이브, 2·3은 3웨이브). ZoneArena의 웨이브가 비어 있을 때만 채움
-    // number·title: HUD 구역 배너 문구 (테마에 비어 있을 때만 채움)
-    static readonly (string path, System.Func<ZoneTheme> create, int[] waves, string number, string title)[] Zones =
-    {
-        (Zone1ThemePath, CreateZone1Theme, new[] { 2, 3 }, "구역 1", "산문"),
-        (Zone2ThemePath, CreateZone2Theme, new[] { 2, 3, 3 }, "구역 2", "안개 낀 숲길"),
-        (TempleThemePath, CreateTempleTheme, new[] { 2, 2, 1 }, "구역 3", "폐사찰"), // 방패병·돌격병은 ConfigureTemple이 추가
-        (BossThemePath, CreateBossTheme, new int[0], "최종", "흑뢰의 제단"), // 웨이브는 ConfigureBoss가 보스 1명으로
-        (Zone3ThemePath, CreateZone3Theme, new int[0], "시련", "시련의 터"), // 웨이브는 ZoneArena가 끝없이 생성
-    };
 
     static System.Random rng;
     static Vector3 origin; // 지금 생성 중인 구역의 중심
     static readonly Dictionary<GameObject, Bounds> boundsCache = new Dictionary<GameObject, Bounds>();
 
-    // 구역 메뉴: 전체 / 개별. 어느 쪽이든 먼저 전체 위치를 다시 계산함
-    [MenuItem("Tools/Map/Generate All Zones")]
-    public static void GenerateAll() // Polish Pass에서도 호출
-    {
-        ZoneTheme[] themes = LoadAllThemes();
-        if (themes == null) return;
-        for (int i = 0; i < themes.Length; i++)
-        {
-            Generate(themes[i], i == 0, i == 0, i == themes.Length - 1, Zones[i].waves);
-            Configure(Zones[i].path, themes[i]);
-        }
-    }
-
-    // 구역별 추가 설정
-    static void Configure(string path, ZoneTheme theme)
-    {
-        if (path == Zone3ThemePath) ConfigureTrial(theme);
-        else if (path == TempleThemePath) ConfigureTemple(theme);
-        else if (path == BossThemePath) ConfigureBoss(theme);
-    }
-
-    [MenuItem("Tools/Map/Generate Zone 1 (Sanmun)")]
-    static void GenerateZone1() => GenerateSingle(0);
-
-    [MenuItem("Tools/Map/Generate Zone 2 (Forest)")]
-    static void GenerateZone2() => GenerateSingle(1);
-
-    [MenuItem("Tools/Map/Generate Zone 3 (Temple)")]
-    static void GenerateZone3() => GenerateSingle(2);
-
-    [MenuItem("Tools/Map/Generate Boss Zone")]
-    static void GenerateBoss() => GenerateSingle(3);
-
+    // 시련의 터 다시 만들기 (Trial 씬을 열어 두고 실행). 웨이브는 ZoneArena가 끝없이 생성
     [MenuItem("Tools/Map/Generate Trial")]
-    static void GenerateTrial() => GenerateSingle(4); // 시련의 터는 보스 구역 뒤로
+    static void GenerateTrial()
+    {
+        ZoneTheme theme = AssetDatabase.LoadAssetAtPath<ZoneTheme>(TrialThemePath);
+        if (theme == null) theme = CreateTrialTheme();
+        if (theme == null) return;
+        Generate(theme, true, true, true, new int[0]);
+        ConfigureTrial(theme);
+    }
+
+    static Transform TrialGenerated()
+    {
+        var theme = AssetDatabase.LoadAssetAtPath<ZoneTheme>(TrialThemePath);
+        GameObject root = theme != null ? GameObject.Find(theme.zoneName) : null;
+        return root != null ? root.transform.Find(GeneratedName) : null;
+    }
 
     // 크래시 원인: 소품 2,287개를 정적 배칭하면 플레이 시작 때 나무마다 정점을 월드 좌표로 복제해 합친 거대한 메시가 생겨
     // GPU 공유 메모리(16GB)를 다 써서 D3D12 장치가 끊김 → 정적 배칭을 쓰지 않고, 이미 붙은 표시는 이 메뉴로 지움
@@ -85,124 +52,30 @@ public static class ZoneGenerator
     static void ClearAllStatic()
     {
         int total = 0;
-        foreach (var (path, _, _, _, _) in Zones)
+        Transform generated = TrialGenerated();
+        if (generated == null) return;
+        foreach (Transform t in generated.GetComponentsInChildren<Transform>(true))
         {
-            var theme = AssetDatabase.LoadAssetAtPath<ZoneTheme>(path);
-            GameObject root = theme != null ? GameObject.Find(theme.zoneName) : null;
-            Transform generated = root != null ? root.transform.Find(GeneratedName) : null;
-            if (generated == null) continue;
-            foreach (Transform t in generated.GetComponentsInChildren<Transform>(true))
-            {
-                StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(t.gameObject);
-                if ((flags & StaticEditorFlags.BatchingStatic) == 0) continue;
-                GameObjectUtility.SetStaticEditorFlags(t.gameObject, flags & ~StaticEditorFlags.BatchingStatic);
-                total++;
-            }
-            EditorSceneManager.MarkSceneDirty(root.scene);
+            StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(t.gameObject);
+            if ((flags & StaticEditorFlags.BatchingStatic) == 0) continue;
+            GameObjectUtility.SetStaticEditorFlags(t.gameObject, flags & ~StaticEditorFlags.BatchingStatic);
+            total++;
         }
+        EditorSceneManager.MarkSceneDirty(generated.gameObject.scene);
         Debug.Log($"[ZoneGenerator] 정적 배칭 표시 해제 {total}개 · 씬을 저장한 뒤 플레이하세요");
     }
 
     [MenuItem("Tools/Map/Clear All Generated")]
     static void ClearAll()
     {
-        foreach (var (path, _, _, _, _) in Zones)
-        {
-            var theme = AssetDatabase.LoadAssetAtPath<ZoneTheme>(path);
-            GameObject root = theme != null ? GameObject.Find(theme.zoneName) : null;
-            Transform generated = root != null ? root.transform.Find(GeneratedName) : null;
-            if (generated != null) Undo.DestroyObjectImmediate(generated.gameObject);
-        }
-    }
-
-    // 씬의 기본 분위기(하늘·안개·해)는 구역 1 것으로 둠. 나머지 구역은 플레이 중 ZoneArena가 다가갈 때 전환
-    static void GenerateSingle(int index)
-    {
-        ZoneTheme[] themes = LoadAllThemes();
-        if (themes == null) return;
-        Generate(themes[index], index == 0, index == 0, index == themes.Length - 1, Zones[index].waves);
-        Configure(Zones[index].path, themes[index]);
-    }
-
-    // 폐사찰: 웨이브에 추가 적이 하나도 없을 때만 기본 구성을 넣음 (인스펙터 튜닝 보존)
-    // 1웨이브 검병 2 + 방패병 1 / 2웨이브 검병 2 + 돌격병 2 / 3웨이브 검병 1 + 방패병 1 + 돌격병 1 + 정예 1
-    static void ConfigureTemple(ZoneTheme theme)
-    {
-        GameObject root = GameObject.Find(theme.zoneName);
-        ZoneArena arena = root != null ? root.GetComponent<ZoneArena>() : null;
-        if (arena == null) return;
-
-        var guardian = AssetDatabase.LoadAssetAtPath<GameObject>(GuardianPrefabPath);
-        var charger = AssetDatabase.LoadAssetAtPath<GameObject>(ChargerPrefabPath);
-        if (guardian == null || charger == null)
-        {
-            Debug.LogWarning("[ZoneGenerator] 방패병·돌격병 프리팹이 없어 폐사찰 웨이브가 검병뿐입니다. Tools/Setup/Zone 3 Enemies를 실행한 뒤 다시 생성하세요.");
-            return;
-        }
-
-        var so = new SerializedObject(arena);
-        SerializedProperty waves = so.FindProperty("waves");
-        if (waves.arraySize < 3) return;
-        for (int i = 0; i < waves.arraySize; i++)
-            if (waves.GetArrayElementAtIndex(i).FindPropertyRelative("extras").arraySize > 0) return;
-
-        SetExtras(waves.GetArrayElementAtIndex(0), (guardian, 1));
-        SetExtras(waves.GetArrayElementAtIndex(1), (charger, 2));
-        SetExtras(waves.GetArrayElementAtIndex(2), (guardian, 1), (charger, 1));
-        SerializedProperty last = waves.GetArrayElementAtIndex(2);
-        last.FindPropertyRelative("elitePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(ElitePrefabPath);
-        if (last.FindPropertyRelative("elitePrefab").objectReferenceValue != null) last.FindPropertyRelative("eliteCount").intValue = 1;
-        so.ApplyModifiedProperties();
-        EditorSceneManager.MarkSceneDirty(root.scene);
-    }
-
-    // 보스 구역: 웨이브가 비어 있을 때만 보스 1명 (등장 직후 잠깐 멈춤 → 등장 모션)
-    static void ConfigureBoss(ZoneTheme theme)
-    {
-        GameObject root = GameObject.Find(theme.zoneName);
-        ZoneArena arena = root != null ? root.GetComponent<ZoneArena>() : null;
-        if (arena == null) return;
-
-        var boss = AssetDatabase.LoadAssetAtPath<GameObject>(BossSetup.BossPrefab);
-        if (boss == null)
-        {
-            Debug.LogWarning("[ZoneGenerator] 보스 프리팹이 없어 보스 구역 웨이브가 비어 있습니다. Tools/Setup/Boss를 실행한 뒤 다시 생성하세요.");
-            return;
-        }
-
-        var so = new SerializedObject(arena);
-        so.FindProperty("quickRetry").boolValue = true; // 보스전은 결계 안에서 바로 재도전
-        so.ApplyModifiedProperties();
-        SerializedProperty waves = so.FindProperty("waves");
-        if (waves.arraySize > 0) return;
-        waves.arraySize = 1;
-        SerializedProperty wave = waves.GetArrayElementAtIndex(0);
-        wave.FindPropertyRelative("enemyPrefab").objectReferenceValue = boss;
-        wave.FindPropertyRelative("count").intValue = 1;
-        wave.FindPropertyRelative("elitePrefab").objectReferenceValue = null;
-        wave.FindPropertyRelative("eliteCount").intValue = 0;
-        wave.FindPropertyRelative("extras").arraySize = 0;
-        so.FindProperty("firstWaveDelay").floatValue = 1.2f;
-        so.FindProperty("spawnRadius").floatValue = 11f;
-        so.FindProperty("spawnHold").floatValue = 1f;
-        so.ApplyModifiedProperties();
-        EditorSceneManager.MarkSceneDirty(root.scene);
-    }
-
-    static void SetExtras(SerializedProperty wave, params (GameObject prefab, int count)[] groups)
-    {
-        SerializedProperty list = wave.FindPropertyRelative("extras");
-        list.arraySize = groups.Length;
-        for (int i = 0; i < groups.Length; i++)
-        {
-            list.GetArrayElementAtIndex(i).FindPropertyRelative("prefab").objectReferenceValue = groups[i].prefab;
-            list.GetArrayElementAtIndex(i).FindPropertyRelative("count").intValue = groups[i].count;
-        }
+        Transform generated = TrialGenerated();
+        if (generated != null) Undo.DestroyObjectImmediate(generated.gameObject);
     }
 
     // 시련의 터: 끝없는 웨이브 켜고 기본 적·정예 프리팹 연결 (수치는 ZoneArena 인스펙터에서 조절)
     static void ConfigureTrial(ZoneTheme theme)
     {
+        TrialAmbient();
         GameObject root = GameObject.Find(theme.zoneName);
         ZoneArena arena = root != null ? root.GetComponent<ZoneArena>() : null;
         if (arena == null) return;
@@ -225,35 +98,13 @@ public static class ZoneGenerator
         EditorSceneManager.MarkSceneDirty(root.scene);
     }
 
-    static ZoneTheme[] LoadAllThemes()
+    // 간접광을 굽지 않으면 하늘 주변광이 비어 그늘이 새까매짐 → 색을 직접 줌 (RegionBuilder와 같은 방식). 예전 본편 씬에서 구운 빛의 위 · 옆 · 아래 색에 맞춤
+    static void TrialAmbient()
     {
-        var themes = new ZoneTheme[Zones.Length];
-        for (int i = 0; i < Zones.Length; i++)
-        {
-            themes[i] = AssetDatabase.LoadAssetAtPath<ZoneTheme>(Zones[i].path);
-            if (themes[i] == null) themes[i] = Zones[i].create();
-            if (themes[i] == null) return null;
-
-
-            if (string.IsNullOrEmpty(themes[i].displayName))
-            {
-                themes[i].displayNumber = Zones[i].number;
-                themes[i].displayName = Zones[i].title;
-                EditorUtility.SetDirty(themes[i]);
-            }
-        }
-
-        // 앞 구역 지형 끝에 다음 구역 지형이 바로 붙도록 중심을 계산
-        for (int i = 1; i < themes.Length; i++)
-        {
-            ZoneTheme prev = themes[i - 1];
-            Vector3 next = prev.origin + Vector3.forward * (prev.terrainSize * 0.5f + themes[i].terrainSize * 0.5f);
-            if (themes[i].origin == next) continue;
-            themes[i].origin = next;
-            EditorUtility.SetDirty(themes[i]);
-        }
-        AssetDatabase.SaveAssets();
-        return themes;
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.7f, 0.81f, 0.995f);
+        RenderSettings.ambientEquatorColor = new Color(0.725f, 0.74f, 0.7f);
+        RenderSettings.ambientGroundColor = new Color(0.03f, 0.03f, 0.03f);
     }
 
     // capSouth/capNorth: 이웃 구역이 없는 쪽 길 끝만 막음 (구역 사이 길은 열어 둠)
@@ -705,13 +556,14 @@ public static class ZoneGenerator
         if (t.corridorFade > 6f || t.valleyWidth > 0f) BuildCorridorWalls(t, wall.transform); // 골짜기도 오를 수 있어 막음
 
         // 문 밖 길 끝은 지형 가장자리라 떨어지지 않게 막음
-        float end = t.terrainSize * 0.5f - 3f;
         foreach (float side in new[] { -1f, 1f })
         {
             if (side < 0f ? !capSouth : !capNorth) continue;
+            bool closed = side < 0f && t.deadEndSouth > 0f;
+            float end = closed ? t.deadEndSouth + 3f : t.terrainSize * 0.5f - 3f; // 언덕으로 닫힌 길은 비탈이 시작되는 곳에서
             var cap = new GameObject(side < 0f ? "Wall_SouthEnd" : "Wall_NorthEnd");
             cap.transform.SetParent(wall.transform, false);
-            cap.transform.localPosition = new Vector3(0f, 3f, side * end);
+            cap.transform.localPosition = new Vector3(closed ? -Meander(t, end) : 0f, 3f, side * end); // 길이 굽은 만큼 옆으로
             cap.AddComponent<BoxCollider>().size = new Vector3(t.gateHalfWidth * 2f + 12f, 6f, 1f);
         }
     }
@@ -774,11 +626,15 @@ public static class ZoneGenerator
         float v = 0f;
         // 길 중심선이 Meander만큼 옆(문 기준 side 방향)으로 굽음. 북 +x · 남 -x · 동 -z · 서 +z → 이웃 구역과 이어지면 S자
         if (t.gateNorth && z >= 0f) v = Mathf.Max(v, Strip(x - Meander(t, z), halfWidth, fade));
-        if (t.gateSouth && z <= 0f) v = Mathf.Max(v, Strip(x + Meander(t, -z), halfWidth, fade));
+        if (t.gateSouth && z <= 0f) v = Mathf.Max(v, Strip(x + Meander(t, -z), halfWidth, fade) * (1f - DeadEnd(t, z)));
         if (t.gateEast && x >= 0f) v = Mathf.Max(v, Strip(z + Meander(t, x), halfWidth, fade));
         if (t.gateWest && x <= 0f) v = Mathf.Max(v, Strip(z - Meander(t, -x), halfWidth, fade));
         return v;
     }
+
+    // 남쪽 길을 언덕으로 닫는 정도 (0 = 길 그대로, 1 = 언덕). 길 · 골짜기 · 이음매 · 질감 · 풀이 모두 GateStrip을 거치므로 여기 한 곳에서 처리됨
+    static float DeadEnd(ZoneTheme t, float z) =>
+        t.deadEndSouth > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(t.deadEndSouth, t.deadEndSouth + 12f, -z)) : 0f;
 
     static float Strip(float lateral, float halfWidth, float fade) => 1f - Mathf.Clamp01((Mathf.Abs(lateral) - halfWidth) / fade);
 
@@ -1444,79 +1300,8 @@ public static class ZoneGenerator
         return theme;
     }
 
-    static ZoneTheme CreateZone1Theme()
-    {
-        ZoneTheme theme = NewTheme("Zone_1_Sanmun");
-        if (theme == null) return null;
-
-        theme.groundLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Grass_1A_D.terrainlayer");
-        theme.arenaLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Earth_1A_D.terrainlayer");
-        theme.roadLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Dirt_Road_1A_D.terrainlayer");
-
-        theme.wallRocks = Prefabs("Rocks", "TFF_Rock_Large_");
-        theme.innerRocks = Prefabs("Rocks", "TFF_Rock_Medium_").Concat(Prefabs("Rocks", "TFF_Rock_Small_")).ToArray();
-        theme.trees = Prefabs("Vegetation/Trees", "TFF_Pine_Tree_");
-        theme.arenaCover = Prefabs("Vegetation/Plants", "TFF_Grass_Patch_");
-        theme.outerCover = Prefabs("Vegetation/Plants", "TFF_Bush_0").Concat(Prefabs("Vegetation/Plants", "TFF_Fern_")).ToArray();
-        theme.pathStones = Prefabs("Rocks", "TFF_Stone_Slab_");
-
-        theme.skybox = Load<Material>("Skyboxes/TFF_Skybox_Day_01A.mat");
-        theme.groundParticles = new[] { Load<GameObject>("Particles/TFF_Fog_01A.prefab") };
-        theme.overheadParticles = new[] { Load<GameObject>("Particles/TFF_Falling_Leaves_01A.prefab") };
-
-        return SaveTheme(theme, Zone1ThemePath);
-    }
-
-    // 구역 2: 안개 낀 소나무 숲길. 나무를 빽빽하게, 안개를 진하게, 해는 낮고 차갑게
-    static ZoneTheme CreateZone2Theme()
-    {
-        ZoneTheme theme = NewTheme("Zone_2_Forest");
-        if (theme == null) return null;
-
-        theme.seed = 2;
-        theme.terrainSize = 110f;
-        theme.hillHeight = 12f;
-        theme.hillNoise = 5f;
-        theme.hillWidth = 18f;
-
-        theme.groundLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Grass_2A_D.terrainlayer");
-        theme.arenaLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Earth_2A_D.terrainlayer");
-        theme.roadLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Dirt_Road_1A_D.terrainlayer");
-
-        theme.wallRocks = Prefabs("Rocks", "TFF_Rock_Large_");
-        theme.wallRockSize = new Vector2(3.5f, 5.5f);
-        theme.innerRocks = Prefabs("Rocks", "TFF_Rock_Medium_").Concat(Prefabs("Vegetation/Trees", "TFF_Tree_Trunk_")).ToArray();
-        theme.innerRockCount = 10;
-        theme.trees = Prefabs("Vegetation/Trees", "TFF_Pine_Tree_");
-        theme.treeHeight = new Vector2(12f, 19f);
-        theme.treeMinDistance = 3.2f;
-        theme.treeMaxCount = 320;
-        theme.arenaCover = Prefabs("Vegetation/Plants", "TFF_Grass_Patch_").Concat(Prefabs("Vegetation/Plants", "TFF_Fern_")).ToArray();
-        theme.arenaCoverCount = 50;
-        theme.outerCover = Prefabs("Vegetation/Plants", "TFF_Fern_")
-            .Concat(Prefabs("Vegetation/Trees", "TFF_Branch_Fallen_"))
-            .Concat(Prefabs("Vegetation/Trees", "TFF_Tree_Log_")).ToArray();
-        theme.outerCoverCount = 110;
-        theme.pathStones = Prefabs("Rocks", "TFF_Stone_Slab_");
-
-        theme.skybox = Load<Material>("Skyboxes/TFF_Skybox_Day_01A.mat");
-        theme.fogColor = new Color(0.6f, 0.68f, 0.7f);
-        theme.fogDensity = 0.02f;
-        theme.sunColor = new Color(0.85f, 0.9f, 1f);
-        theme.sunEuler = new Vector3(28f, 20f, 0f);
-        theme.groundParticles = new[] { Load<GameObject>("Particles/TFF_Fog_01A.prefab") };
-        theme.groundParticleCount = 10;
-        theme.overheadParticles = new[]
-        {
-            Load<GameObject>("Particles/TFF_Falling_Leaves_01A.prefab"),
-            Load<GameObject>("Particles/TFF_Sun_Shaft_01A.prefab")
-        };
-
-        return SaveTheme(theme, Zone2ThemePath);
-    }
-
     // 시련의 터: 해 질 녘 붉은 하늘 아래 넓게 트인 바위 분지. 나무는 성기게, 안쪽 바위는 적게(다수전 공간 확보)
-    static ZoneTheme CreateZone3Theme()
+    static ZoneTheme CreateTrialTheme()
     {
         ZoneTheme theme = NewTheme("Zone_3_Trial");
         if (theme == null) return null;
@@ -1556,106 +1341,11 @@ public static class ZoneGenerator
         theme.overheadParticles = new GameObject[0];
         theme.gateColor = new Color(0.35f, 0.12f, 0.45f);
         theme.barrierColor = new Color(0.7f, 0.45f, 1f, 0.35f);
+        theme.displayNumber = "시련";
+        theme.displayName = "시련의 터";
+        theme.deadEndSouth = 36f;
 
-        return SaveTheme(theme, Zone3ThemePath);
-    }
-
-    // 구역 3 폐사찰: 해 질 녘 잿빛 안개, 마른 나무와 부러진 나무, 무너진 정자·기둥·울타리 잔해
-    static ZoneTheme CreateTempleTheme()
-    {
-        ZoneTheme theme = NewTheme("Zone_3_Temple");
-        if (theme == null) return null;
-
-        theme.seed = 4;
-        theme.terrainSize = 110f;
-        theme.hillHeight = 11f;
-        theme.hillNoise = 5f;
-        theme.hillWidth = 18f;
-
-        theme.groundLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Earth_2A_D.terrainlayer");
-        theme.arenaLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Dirt_Road_1A_D.terrainlayer");
-        theme.roadLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Earth_1A_D.terrainlayer");
-
-        theme.wallRocks = Prefabs("Rocks", "TFF_Rock_Large_");
-        theme.wallRockSize = new Vector2(4f, 6.5f);
-        theme.innerRocks = Prefabs("Structures", "TFF_Wooden_Pole_").Concat(Prefabs("Rocks", "TFF_Rock_Medium_")).ToArray();
-        theme.innerRockCount = 10;
-        theme.innerRockSize = new Vector2(1.5f, 3.5f);
-        theme.trees = Prefabs("Vegetation/Trees", "TFF_Birch_Tree_Dry_")
-            .Concat(Prefabs("Vegetation/Trees", "TFF_Oak_Tree_"))
-            .Concat(Prefabs("Vegetation/Trees", "TFF_Tree_Broken_")).ToArray();
-        theme.treeHeight = new Vector2(8f, 14f);
-        theme.treeMinDistance = 4.5f;
-        theme.treeMaxCount = 170;
-        theme.arenaCover = Prefabs("Decals", "TFF_Fallen_Leaves_").Concat(Prefabs("Decals", "TFF_Decal_Debris_")).ToArray();
-        theme.arenaCoverCount = 30;
-        theme.outerCover = Prefabs("Props", "TFF_Debris_")
-            .Concat(Prefabs("Props", "TFF_Wood_Stack_"))
-            .Concat(Prefabs("Props", "TFF_Gas_Lamp_"))
-            .Concat(Prefabs("Structures", "TFF_Wooden_Fence_")).ToArray();
-        theme.outerCoverCount = 70;
-        theme.landmarks = Prefabs("Structures", "TFF_Wooden_Pavilion_");
-        theme.pathStones = Prefabs("Rocks", "TFF_Stone_Slab_");
-
-        theme.skybox = Load<Material>("Skyboxes/TFF_Skybox_Day_01A.mat");
-        theme.fogColor = new Color(0.55f, 0.52f, 0.6f);
-        theme.fogDensity = 0.018f;
-        theme.sunColor = new Color(0.9f, 0.78f, 0.7f);
-        theme.sunEuler = new Vector3(20f, 140f, 0f);
-        theme.groundParticles = new[] { Load<GameObject>("Particles/TFF_Fog_01A.prefab") };
-        theme.groundParticleCount = 8;
-        theme.overheadParticles = new[] { Load<GameObject>("Particles/TFF_Falling_Leaves_01A.prefab") };
-        theme.gateColor = new Color(0.55f, 0.4f, 0.12f);
-        theme.barrierColor = new Color(1f, 0.8f, 0.4f, 0.35f);
-
-        return SaveTheme(theme, TempleThemePath);
-    }
-
-    // 보스 구역 흑뢰의 제단: 넓고 비운 원형 분지(도약 내려찍기 공간), 먹구름 낀 검붉은 하늘빛, 부러진 나무와 기둥 잔해
-    static ZoneTheme CreateBossTheme()
-    {
-        ZoneTheme theme = NewTheme("Zone_4_Boss");
-        if (theme == null) return null;
-
-        theme.seed = 5;
-        theme.terrainSize = 120f;
-        theme.combatRadius = 20f;
-        theme.wallRadius = 23f;
-        theme.hillHeight = 16f;
-        theme.hillNoise = 6f;
-        theme.hillWidth = 16f;
-
-        theme.groundLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Earth_2A_D.terrainlayer");
-        theme.arenaLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Earth_1A_D.terrainlayer");
-        theme.roadLayer = Load<TerrainLayer>("Terrain/Layer_TFF_Terrain_Dirt_Road_1A_D.terrainlayer");
-
-        theme.wallRocks = Prefabs("Rocks", "TFF_Rock_Large_");
-        theme.wallRockSize = new Vector2(5.5f, 8.5f);
-        theme.innerRocks = Prefabs("Rocks", "TFF_Rock_Small_");
-        theme.innerRockCount = 0; // 가운데는 비워 둠
-        theme.trees = Prefabs("Vegetation/Trees", "TFF_Tree_Broken_").Concat(Prefabs("Vegetation/Trees", "TFF_Birch_Tree_Dry_")).ToArray();
-        theme.treeHeight = new Vector2(9f, 15f);
-        theme.treeMinDistance = 5f;
-        theme.treeMaxCount = 120;
-        theme.arenaCover = Prefabs("Decals", "TFF_Decal_Debris_");
-        theme.arenaCoverCount = 16;
-        theme.outerCover = Prefabs("Props", "TFF_Debris_").Concat(Prefabs("Structures", "TFF_Wooden_Pole_")).ToArray();
-        theme.outerCoverCount = 50;
-        theme.landmarks = Prefabs("Structures", "TFF_Wooden_Pavilion_");
-        theme.pathStones = Prefabs("Rocks", "TFF_Stone_Slab_");
-
-        theme.skybox = Load<Material>("Skyboxes/TFF_Skybox_Day_01A.mat");
-        theme.fogColor = new Color(0.32f, 0.22f, 0.28f);
-        theme.fogDensity = 0.022f;
-        theme.sunColor = new Color(0.85f, 0.4f, 0.38f);
-        theme.sunEuler = new Vector3(12f, 200f, 0f);
-        theme.groundParticles = new[] { Load<GameObject>("Particles/TFF_Fog_01A.prefab") };
-        theme.groundParticleCount = 10;
-        theme.overheadParticles = new GameObject[0];
-        theme.gateColor = new Color(0.4f, 0.06f, 0.08f);
-        theme.barrierColor = new Color(1f, 0.25f, 0.25f, 0.35f);
-
-        return SaveTheme(theme, BossThemePath);
+        return SaveTheme(theme, TrialThemePath);
     }
 
     static T Load<T>(string relative) where T : Object

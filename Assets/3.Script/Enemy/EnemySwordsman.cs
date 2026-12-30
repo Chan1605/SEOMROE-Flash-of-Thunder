@@ -119,7 +119,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
 
     // 시련 모드: 웨이브가 오를수록 체력·공격력·경험치 배율. 생성 직후(Start 전) 호출
     float healthScale = 1f, damageScale = 1f, xpScale = 1f;
-    // 구역 강도: 지금 배율에 곱함 (생성 직후. 던전 중간보스 · 시련은 뒤에서 ApplyScaling으로 덮어씀)
+    // 구역 강도: 지금 배율에 곱함 (생성 직후. 시련은 뒤에서 ApplyScaling으로 덮어씀)
     public void MultiplyScaling(float healthStrength, float damageStrength) // [변경] 체력 · 공격력 따로
     {
         healthScale *= Mathf.Max(0.1f, healthStrength);

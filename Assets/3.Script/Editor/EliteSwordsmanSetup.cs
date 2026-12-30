@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // 정예 검병: 검병 프리팹의 Variant. 3연타(콤보 세트 2의 1·2타 + 세트 3 마무리) · 짧은 예고 · 체력 2배 · 붉은 몸 · 조금 더 큼
-// 구역 2 마지막 웨이브에 1명 배치. 다시 실행해도 수치는 처음 만들 때만 넣어 튜닝 값을 보존
+// 다시 실행해도 수치는 처음 만들 때만 넣어 튜닝 값을 보존
 public static class EliteSwordsmanSetup
 {
     const string AttackRoot = "Assets/ThirdParty/SwordAnimationPack/Animation/Humanoid/02_Attack/";
@@ -87,19 +87,17 @@ public static class EliteSwordsmanSetup
         enemySo.FindProperty("data").objectReferenceValue = data;
         enemySo.FindProperty("bodyTint").colorValue = EliteTint;
         enemySo.ApplyModifiedPropertiesWithoutUndo();
-        GameObject elitePrefab = PrefabUtility.SaveAsPrefabAsset(instance, ElitePrefabPath);
+        PrefabUtility.SaveAsPrefabAsset(instance, ElitePrefabPath);
         Object.DestroyImmediate(instance);
 
         AssetDatabase.SaveAssets();
 
-        // 4) 구역 2 마지막 웨이브에 정예 1명
-        AssignToZone2(elitePrefab);
 
         // 새 3타 클립 정리 + 판정 구간 측정
         PlayerClipFixer.Fix(EnemyController);
         EditorApplication.ExecuteMenuItem("Tools/Setup/Fit Attack Hit Windows");
 
-        Debug.Log("[EliteSetup] 완료 · 정예 검병(3연타 · 예고 0.3초 · 체력 120 · 경험치 25) · 구역 2 마지막 웨이브에 1명");
+        Debug.Log("[EliteSetup] 완료 · 정예 검병(3연타 · 예고 0.3초 · 체력 120 · 경험치 25)");
     }
 
     static AttackData GetOrCreateAttack(string assetName, string stateName, string clipPath, float damage, AttackData next, bool heavy)
@@ -126,31 +124,6 @@ public static class EliteSwordsmanSetup
         }
         so.ApplyModifiedPropertiesWithoutUndo();
         return data;
-    }
-
-    static void AssignToZone2(GameObject elitePrefab)
-    {
-        ZoneArena zone = Object.FindObjectsByType<ZoneArena>(FindObjectsSortMode.None)
-            .FirstOrDefault(z => z.gameObject.name.Contains("Zone_2") || z.transform.root.name.Contains("Zone_2"));
-        if (zone == null)
-        {
-            Debug.LogWarning("[EliteSetup] 씬에서 구역 2(ZoneArena)를 찾지 못해 웨이브 배치를 건너뜁니다. 인스펙터에서 Elite Prefab을 직접 넣으세요.");
-            return;
-        }
-
-        var so = new SerializedObject(zone);
-        SerializedProperty waves = so.FindProperty("waves");
-        if (waves == null || waves.arraySize == 0)
-        {
-            Debug.LogWarning("[EliteSetup] 구역 2 웨이브가 비어 있습니다.");
-            return;
-        }
-
-        SerializedProperty last = waves.GetArrayElementAtIndex(waves.arraySize - 1);
-        last.FindPropertyRelative("elitePrefab").objectReferenceValue = elitePrefab;
-        if (last.FindPropertyRelative("eliteCount").intValue == 0) last.FindPropertyRelative("eliteCount").intValue = 1;
-        so.ApplyModifiedProperties();
-        EditorSceneManager.MarkSceneDirty(zone.gameObject.scene);
     }
 
     static void SetLoopOff(AnimationClip clip)

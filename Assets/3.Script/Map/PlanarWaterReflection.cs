@@ -17,7 +17,7 @@ public class PlanarWaterReflection : MonoBehaviour
     static readonly int ReflectionOn = Shader.PropertyToID("_SeomroePlanarOn");
     static PlanarWaterReflection owner; // 같은 프레임엔 가장 가까운 연못 하나만 그림
 
-    // [변경] 이 컴포넌트가 생기기 전에 만든 연못(예: InGame 구역 2)에도 실행 중 자동으로 붙임 → 반사 · 물 발소리 · 물 튐이 모든 연못에서 동작
+    // [변경] 이 컴포넌트가 생기기 전에 만든 연못(예: 마을)에도 실행 중 자동으로 붙임 → 반사 · 물 발소리 · 물 튐이 모든 연못에서 동작
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Install()
     {

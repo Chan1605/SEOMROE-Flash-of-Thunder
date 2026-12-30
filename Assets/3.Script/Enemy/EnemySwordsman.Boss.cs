@@ -63,7 +63,7 @@ public partial class EnemySwordsman
     public string BossName => !string.IsNullOrEmpty(bossNameOverride) ? bossNameOverride : data != null ? data.DisplayName : name;
     string bossNameOverride;
 
-    // 보스가 아닌 적(던전 중간보스)을 보스 체력 막대에 띄움. 행동은 그대로
+    // 보스가 아닌 적(이름 있는 강적)을 보스 체력 막대에 띄움. 행동은 그대로
     // [변경] executionRatio > 0이면 처형에 즉사하지 않고 최대 체력의 이 비율만큼 깎인 뒤 일어남 (보스와 같은 방식)
     //  skillRatio > 0이면 비틀거릴 때 맞는 섬뢰일도(Q)도 최대 체력의 이 비율로 정해짐 (종류별 즉사 저항 · 공격력 · 치명타와 상관없이). 궁극기는 그대로 즉사
     public void ShowAsBoss(string displayName, float executionRatio = 0f, float skillRatio = 0f)

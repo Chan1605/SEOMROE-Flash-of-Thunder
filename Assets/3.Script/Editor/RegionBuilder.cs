@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 // 탐색형 지역 씬 생성 공용 부분. 지역마다 Plan(값)과 장소 꾸미기만 다름: ForestRegionSetup(산문 숲) · GorgeRegionSetup(뇌운 협곡)
 //  배치 값은 전부 RegionMap. 여기는 그 값으로 지형 · 나무와 바위 · 소품 · 결계 · 적이 다닐 길(NavMesh)을 만들고 진행기를 연결
-//  걸을 수 있는 곳 = Edge <= 0. 바깥은 가파른 둑 → 언덕, 둑 위 3.6m에 투명 벽. 다시 실행해도 됨 (본편 InGame은 복사만 하고 안 건드림)
+//  걸을 수 있는 곳 = Edge <= 0. 바깥은 가파른 둑 → 언덕, 둑 위 3.6m에 투명 벽. 다시 실행해도 됨 (원본 Trial 씬은 복사만 하고 안 건드림)
 public static class RegionBuilder
 {
     public class Plan
@@ -70,7 +70,7 @@ public static class RegionBuilder
         string path = $"Assets/1.Scene/{map.scene}.unity";
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null && !AssetDatabase.CopyAsset(TutorialSceneSetup.SourceScenePath, path))
         {
-            Debug.LogError("[Region] 본편 씬을 복사하지 못했습니다.");
+            Debug.LogError("[Region] Trial 씬을 복사하지 못했습니다.");
             return;
         }
         Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
@@ -108,7 +108,7 @@ public static class RegionBuilder
     {
         TutorialSceneSetup.RemoveMainContent("");
         foreach (GameObject go in scene.GetRootGameObjects())
-            if (go.name == plan.root || go.name == "Forest_Region" || go.name == "Shrines" || go.name == "DungeonEntrance" || go.name == "ProbeVolumePerSceneData") Object.DestroyImmediate(go);
+            if (go.name == plan.root || go.name == "Forest_Region" || go.name == "Shrines" || go.name == "ProbeVolumePerSceneData") Object.DestroyImmediate(go);
         Lightmapping.lightingDataAsset = null; // 본편 지형에 맞춘 간접광은 쓰지 않음
     }
 

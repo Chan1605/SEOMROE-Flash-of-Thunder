@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 // Tools/Setup/Title Scene
 //  1) Assets/1.Scene/Title.unity가 없으면 새로 만듦 (카메라 · EventSystem · TitleScreen · SettingsMenu)
 //  2) 이미 있으면 연결만 갱신 (무대에 세울 Player 프리팹 · 글꼴 · 설정 메뉴). 인스펙터에서 바꾼 연출 값은 유지 // [변경] 영상 목록 → 3D 무대
-//  3) 빌드 설정 맨 앞에 Title, 그 뒤에 Tutorial · InGame
+//  3) 빌드 설정 맨 앞에 Title, 그 뒤에 Tutorial · Trial
 public static class TitleSceneSetup
 {
     const string ScenePath = "Assets/1.Scene/Title.unity";
@@ -18,7 +18,7 @@ public static class TitleSceneSetup
     const string SubtitleFontPath = "Assets/9.Font/Display/SongMyung-Regular.ttf";
     const string TitleFontPath = "Assets/9.Font/public/static/Pretendard-SemiBold.otf";
     const string BodyFontPath = "Assets/9.Font/public/static/Pretendard-Regular.otf";
-    static readonly string[] GameScenes = { "Assets/1.Scene/Tutorial.unity", "Assets/1.Scene/InGame.unity" };
+    static readonly string[] GameScenes = { "Assets/1.Scene/Tutorial.unity", "Assets/1.Scene/Trial.unity" };
 
     [MenuItem("Tools/Setup/Title Scene")]
     static void Run()

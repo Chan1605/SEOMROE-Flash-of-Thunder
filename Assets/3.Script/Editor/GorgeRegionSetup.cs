@@ -254,33 +254,9 @@ public static class GorgeRegionSetup
 
     static ZoneTheme Theme()
     {
-        const string path = ZoneFolder + "Gorge.asset";
-        var t = AssetDatabase.LoadAssetAtPath<ZoneTheme>(path);
-        if (t != null) return t;
-        AssetDatabase.CopyAsset(ZoneFolder + "Dungeon_Hub.asset", path);
-        t = AssetDatabase.LoadAssetAtPath<ZoneTheme>(path);
-        var forest = AssetDatabase.LoadAssetAtPath<ZoneTheme>(ZoneFolder + "Zone2_Forest.asset");
-        t.zoneName = "Gorge";
-        t.displayNumber = "";
-        // 낙엽 덮인 바위와 이끼 통나무를 빼고 맨 바위만, 더 크게
-        t.wallRocks = t.wallRocks.Where(r => r.name.Contains("stones") && !r.name.EndsWith("Leaves")).ToArray();
-        t.innerRocks = t.wallRocks;
-        t.wallRockSize = new Vector2(5f, 10.5f);
-        t.outerCover = t.outerCover.Where(r => r.name.Contains("bough") || r.name.Contains("branch") || r.name.Contains("dead_log")).ToArray();
-        t.detailPlants = new GameObject[0];
-        t.overheadParticles = new GameObject[0];
-        t.groundParticles = t.groundParticles.Where(g => g.name.Contains("Fog")).ToArray();
-        t.slopeRocks = forest.slopeRocks;
-        t.waterMaterial = forest.waterMaterial;
-        t.pondLayer = forest.pondLayer;
-        t.pondStones = t.wallRocks;
-        t.pondPlants = new GameObject[0];
-        t.fogColor = new Color(0.1f, 0.125f, 0.18f);
-        t.fogDensity = 0.013f;
-        t.sunColor = new Color(0.55f, 0.66f, 0.95f);
-        t.sunEuler = new Vector3(42f, 30f, 0f);
-        EditorUtility.SetDirty(t);
-        AssetDatabase.SaveAssets();
+        // 값은 테마 에셋에 저장돼 있음 (처음 만들 때 복사한 예전 던전 테마는 지움)
+        var t = AssetDatabase.LoadAssetAtPath<ZoneTheme>(ZoneFolder + "Gorge.asset");
+        if (t == null) Debug.LogError("[Gorge] Gorge.asset이 없습니다. git에서 되돌린 뒤 실행하세요.");
         return t;
     }
 

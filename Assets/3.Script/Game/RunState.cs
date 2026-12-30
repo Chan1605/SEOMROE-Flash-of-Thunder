@@ -5,8 +5,8 @@ using UnityEngine.SceneManagement;
 // 씬을 넘어갈 때 이어받는 진행 상태 (한 판 동안만, 저장 파일 없음)
 //  - 스킬트리: 남은 포인트 · 해금 목록 → SkillTreeMenu.Awake가 초기화 대신 복원, 수련 패시브는 Start에서 다시 적용
 //  - 레벨 · 경험치 · 추가 스탯 → 새 씬이 로드되면 PlayerStats에 바로 넣음 (레벨업 이벤트 없이)
-//  - 표시(flag): 한 판 동안 남길 표시 (예: 던전 클리어 → 본편의 던전 입구 끔)
-//  - SpawnAt: 도착 씬에서 플레이어를 옮길 오브젝트 경로 (던전 → 본편 보스 구역 입구)
+//  - 표시(flag): 한 판 동안 남길 표시 (예: 흑뢰를 벰 → 마을 북쪽 산문이 열림)
+//  - SpawnAt: 도착 씬에서 플레이어를 옮길 오브젝트 경로 (예: 마을 → 시련의 터 입구)
 // SceneTransition.Load가 떠나기 직전에 Capture. 에디터에서 씬을 바로 플레이하면 비어 있어 예전과 같음
 public static class RunState
 {
@@ -64,7 +64,7 @@ public static class RunState
         PlayerUltimate ultimate = Object.FindAnyObjectByType<PlayerUltimate>();
         UltimateGauge = ultimate != null ? ultimate.Gauge : 0f;
         PlayerThunder thunder = Object.FindAnyObjectByType<PlayerThunder>();
-        ThunderGauge = thunder != null ? thunder.Gauge : 0f; // 던전 → 흑뢰 등 씬을 넘어도 뇌기 유지
+        ThunderGauge = thunder != null ? thunder.Gauge : 0f; // 씬을 넘어도 뇌기 유지
 
 
         Charms.EndTrial(); // [변경] 시련 도중 떠나면 시련에서 얻은 부적 · 강화는 두고 감

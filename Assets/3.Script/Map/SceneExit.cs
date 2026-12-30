@@ -1,11 +1,11 @@
 using UnityEngine;
 
 // 플레이어가 이 지점 근처(반경)에 들어오면 다음 씬으로 (물리 트리거 없이 거리로 확인)
-// spawnAt: 다음 씬에서 플레이어를 옮길 오브젝트 경로 (예: Zone_4_Boss/Generated/RespawnPoint)
-//        setFlag: 넘어가기 전에 RunState에 남길 표시 · skipIfFlag: 그 표시가 있으면 이 출구는 꺼짐 (던전은 한 번만)
+// spawnAt: 다음 씬에서 플레이어를 옮길 오브젝트 경로 (예: VillagePortals/Portal_Tutorial/Arrive)
+//        setFlag: 넘어가기 전에 RunState에 남길 표시 · skipIfFlag: 그 표시가 있으면 이 출구는 꺼짐
 public class SceneExit : MonoBehaviour
 {
-    [SerializeField] string sceneName = "InGame"; // 본편 씬 이름 변경
+    [SerializeField] string sceneName = VillagePortal.VillageScene;
     [SerializeField] float radius = 3.5f;
     [SerializeField] string spawnAt = "";
     [SerializeField] string setFlag = "";

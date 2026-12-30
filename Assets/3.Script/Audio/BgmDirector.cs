@@ -130,7 +130,7 @@ public class BgmDirector : MonoBehaviour
         if (scene == VillagePortal.VillageScene) return RunState.HasFlag(BossReward.ClearedFlag) ? "village_dawn" : "village";
         if (scene == "Tutorial" || scene == "Training") return BossFight(out bool p2) ? (p2 ? "boss_phase2" : "boss") : "training";
         if (BossFight(out bool phase2)) return phase2 ? "boss_phase2" : "boss";
-        if (scene == "Dungeon") return "dungeon";
+
         if (scene == AltarMap.SceneName && RegionDirector.Instance != null && !Quests.LeaderPresent(RegionDirector.Instance.Land.Index, 0)) return "village_dawn";
         if (EnemyPack.InCombat) fightUntil = Time.unscaledTime + FightHold;
         bool fighting = Time.unscaledTime < fightUntil && RegionDirector.Instance != null;

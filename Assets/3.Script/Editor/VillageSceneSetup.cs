@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // Tools/Setup/Village Scene — 타이틀 START GAME으로 들어오는 마을(거점). 다시 실행해도 됨
-//  1) 처음 한 번: InGame을 복사해 Village.unity로 (플레이어 · 카메라 · HUD · 메뉴 · 스킬트리 그대로)
+//  1) 처음 한 번: Trial을 복사해 Village.unity로 (플레이어 · 카메라 · HUD · 메뉴 · 스킬트리 그대로)
 //  2) 본편 구역 · 적을 지우고 닫힌 광장 하나 생성. 북 · 서쪽의 붉은 문 = 포탈 자리 (밤 + 등불)
 //  3) 포탈 2 (서: 수련장, 북: 산문) + 목표 표식 · 화톳불 · 등불 기둥 · 탁자 · 울타리
 //  4) 수련장 출구 → 마을 서쪽 포탈 앞으로 돌아오게 연결 + 빌드 설정
@@ -44,13 +44,13 @@ public static class VillageSceneSetup
 
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null && !AssetDatabase.CopyAsset(TutorialSceneSetup.SourceScenePath, ScenePath))
         {
-            Debug.LogError("[Village] InGame 씬을 복사하지 못했습니다.");
+            Debug.LogError("[Village] Trial 씬을 복사하지 못했습니다.");
             return;
         }
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
         TutorialSceneSetup.RemoveMainContent(theme.zoneName);
-        foreach (string name in new[] { "DungeonEntrance", PortalsName, PropsName, ShrinesName, "TrainingMode" })
+        foreach (string name in new[] { PortalsName, PropsName, ShrinesName, "TrainingMode" })
             DestroyRoot(name);
 
         ZoneGenerator.Generate(theme, true, true, true, new int[0]);
@@ -73,7 +73,7 @@ public static class VillageSceneSetup
         // 서쪽: 수련장 (처음부터 열림, 수련 전까지 목표) / 북쪽: 산문 (수련 뒤 열림, 수련 뒤 목표)
         Portal(portals, root, terrain, theme, "Gate_West", Vector3.left, "Portal_Tutorial", "Tutorial", "수련장",
             VillagePortal.When.Always, VillagePortal.When.BeforeTutorial, font, nav, "Training", "연습장"); // [변경] 수련 뒤엔 연습장으로
-        Portal(portals, root, terrain, theme, "Gate_Exit", Vector3.forward, "Portal_Sanmun", SceneTransition.MainScene, "산문",
+        Portal(portals, root, terrain, theme, "Gate_Exit", Vector3.forward, "Portal_Sanmun", SceneTransition.TrialScene, "산문",
             VillagePortal.When.AfterClear, VillagePortal.When.Never, font, nav);
         VillageRoadSetup.Apply(portals);
 

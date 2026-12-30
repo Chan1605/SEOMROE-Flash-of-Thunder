@@ -10,8 +10,7 @@ using UnityEngine.UI;
 public class SceneTransition : MonoBehaviour
 {
     public const string LoadingScene = "Loading";
-    public const string MainScene = "InGame"; // 본편 씬 (예전 SampleScene)
-    const string LegacyMainScene = "SampleScene";
+    public const string TrialScene = "Trial"; // 시련의 터
     const float FadeOut = 0.7f, FadeIn = 0.8f;
     const float LoadingFade = 0.35f;
     const float MinLoadingTime = 1.6f; // 너무 빨리 지나가 깜빡이지 않게 + 팁을 읽을 시간
@@ -25,7 +24,7 @@ public class SceneTransition : MonoBehaviour
     public static void Load(string sceneName, bool carryState = true, string spawnAt = null, bool keepSnapshot = false) // spawnAt: 도착 씬에서 플레이어를 옮길 오브젝트 경로
     {
         if (current != null) return;
-        if (sceneName == LegacyMainScene) sceneName = MainScene; // 씬·프리팹에 저장된 옛 이름도 새 본편 씬으로
+
         RunState.SpawnAt = spawnAt;
         var go = new GameObject("SceneTransition");
         DontDestroyOnLoad(go);

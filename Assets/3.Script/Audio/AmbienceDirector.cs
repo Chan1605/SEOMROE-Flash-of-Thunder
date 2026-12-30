@@ -78,7 +78,7 @@ public class AmbienceDirector : MonoBehaviour
         if (scene == GorgeMap.SceneName) { loud = 0.22f; return "gorge"; } // 비와 천둥은 DungeonWeather
         if (scene == TempleMap.SceneName) { loud = 0.28f; return "temple"; }
         if (scene == AltarMap.SceneName) { loud = 0.28f; return "gorge"; }
-        if (scene == "Dungeon") return "gorge";
+
         if (scene == "Training" || scene == "Tutorial") { loud = 0.22f; return "forest"; }
         return "forest";
     }

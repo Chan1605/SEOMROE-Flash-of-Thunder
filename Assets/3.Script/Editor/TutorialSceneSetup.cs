@@ -6,18 +6,18 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // 수련장(튜토리얼) 씬 만들기 — 한 구역형 (다시 실행해도 됨)
-//  1) 처음 한 번: InGame 씬을 복사해 Tutorial.unity로 (플레이어·카메라·HUD·메뉴 구성을 그대로 씀)
+//  1) 처음 한 번: Trial 씬을 복사해 Tutorial.unity로 (플레이어·카메라·HUD·메뉴 구성을 그대로 씀)
 //  2) 본편 구역·화톳불·배치된 적·예전 수련터 4곳을 지우고, 수련장 하나 생성 (전투 구역 기능은 뗌)
-//     겉모습은 본편 산문(낮 · 소나무 · 풀밭)과 다르게: 노을 · 사시나무/자작나무 · 모래 마당 · 정자 · 반딧불
+//     겉모습: 노을 · 사시나무/자작나무 · 모래 마당 · 정자 · 반딧불
 //  3) 상대 무리 3개(허수아비 2 · 수련 상대 · 허수아비 4)를 미리 두고, TutorialDirector가 단계마다 필요한 무리만 꺼냄
-//  4) 북쪽 출구 결계는 닫아 두고 모든 단계를 끝내면 엶 → 길 끝 출구에서 본편(산문)으로
+//  4) 북쪽 출구 결계는 닫아 두고 모든 단계를 끝내면 엶 → 길 끝 출구에서 마을로
 //  5) 녹화 모드(F10), 빌드 설정에 씬 추가
 //  6) 본편 HUD에만 있는 표시(처형 F · 락온 · 데미지 숫자 · 레벨업 등)를 복사해 옴 — Tools/Setup/Sync Tutorial HUD로 따로도 실행 가능
 public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneSetup)이 지형·배치 도우미를 같이 씀 (internal)
 {
-    internal const string SourceScenePath = "Assets/1.Scene/InGame.unity"; // [변경] 본편 씬 이름 변경
+    internal const string SourceScenePath = "Assets/1.Scene/Trial.unity"; // 새 씬을 만들 때 복사할 원본 (플레이어 · 카메라 · HUD · 메뉴가 다 있는 씬)
     const string ScenePath = "Assets/1.Scene/Tutorial.unity";
-    const string SourceThemePath = "Assets/11.Data/Zone/Zone1_Sanmun.asset";
+    const string SourceThemePath = "Assets/11.Data/Zone/Zone3_Trial.asset";
     const string ArenaThemePath = "Assets/11.Data/Zone/Tutorial_Yard.asset"; // 새 겉모습 테마 (예전 Tutorial_Arena.asset은 안 씀)
     const string PackRoot = "Assets/ThirdParty/Toon Fantasy Nature/";
     internal const string DummyPrefabPath = "Assets/2.Model/Prefabs/Swordsman.prefab";
@@ -108,7 +108,7 @@ public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneS
         AddToBuildSettings();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Debug.Log($"[Tutorial] 출구 배치 (→ InGame) · {ScenePath} 저장됨");
+        Debug.Log($"[Tutorial] 출구 배치 (→ Village) · {ScenePath} 저장됨");
     }
 
     // 지형은 그대로 두고 HUD만 맞출 때
@@ -206,7 +206,7 @@ public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneS
         return null;
     }
 
-    // 수련장 테마 하나 (구역 1 복사 + 수련장 겉모습). 이미 있으면 그대로 써서 인스펙터에서 고친 값 유지
+    // 수련장 테마 하나 (시련의 터 복사 + 수련장 겉모습). 이미 있으면 그대로 써서 인스펙터에서 고친 값 유지
     internal static ZoneTheme LoadOrCreateTheme()
     {
         var theme = AssetDatabase.LoadAssetAtPath<ZoneTheme>(ArenaThemePath);
@@ -215,11 +215,12 @@ public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneS
         var source = AssetDatabase.LoadAssetAtPath<ZoneTheme>(SourceThemePath);
         if (source == null)
         {
-            Debug.LogError("[Tutorial] 구역 1 테마가 없습니다. Tools/Map/Generate All Zones를 먼저 실행하세요.");
+            Debug.LogError("[Tutorial] 시련의 터 테마가 없습니다. Tools/Map/Generate Trial을 먼저 실행하세요.");
             return null;
         }
         theme = Object.Instantiate(source);
         theme.zoneName = "Tutorial_Arena";
+        theme.deadEndSouth = 0f;
         theme.seed = source.seed + 101;
         theme.origin = Vector3.zero;
         theme.displayNumber = "수련";
@@ -237,7 +238,7 @@ public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneS
         return theme;
     }
 
-    // 핵심: 수련장 겉모습. 바위 벽은 구역 1 그대로, 나머지를 바꿔 본편 첫 구역(산문)과 확실히 구분
+    // 핵심: 수련장 겉모습. 바위 벽은 복사한 원본 그대로, 나머지를 바꿔 다른 곳과 확실히 구분
     //  노을 하늘 · 낮고 따뜻한 해 · 옅은 주황 안개 / 모래 마당 + 흙 바닥 / 사시나무 · 자작나무 / 정자 4채 / 반딧불 · 낙엽 · 꽃잎
     static void ApplyYardLook(ZoneTheme theme)
     {
@@ -458,7 +459,9 @@ public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneS
         go.transform.position = pos;
         var exit = go.AddComponent<SceneExit>();
         var so = new SerializedObject(exit);
-        so.FindProperty("sceneName").stringValue = System.IO.Path.GetFileNameWithoutExtension(SourceScenePath);
+        so.FindProperty("sceneName").stringValue = VillagePortal.VillageScene;
+        so.FindProperty("spawnAt").stringValue = VillagePortal.TutorialReturnPoint;
+        so.FindProperty("setFlag").stringValue = VillagePortal.TutorialDoneFlag;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         var light = new GameObject("Glow").AddComponent<Light>(); // 길 끝을 밝혀 출구가 보이게
@@ -481,9 +484,9 @@ public static class TutorialSceneSetup // 자유 연습장 셋업(TrainingSceneS
     {
         var scenes = EditorBuildSettings.scenes.ToList();
         bool changed = false;
-        foreach (string path in new[] { ScenePath, SourceScenePath }) // 출구가 불러올 본편 씬도
+        foreach (string path in new[] { ScenePath, $"Assets/1.Scene/{VillagePortal.VillageScene}.unity" }) // 출구가 불러올 마을도
         {
-            if (scenes.Any(s => s.path == path)) continue;
+            if (scenes.Any(s => s.path == path) || AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null) continue;
             scenes.Add(new EditorBuildSettingsScene(path, true));
             changed = true;
         }

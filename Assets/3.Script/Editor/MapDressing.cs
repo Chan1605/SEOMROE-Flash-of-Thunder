@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// 맵 꾸미기: 관상용 물 재질 · 직접 만든 구조물(석등 · 집 · 상자 · 통 · 장작 · 제단) · 마을 / 보스 구역 배치 메뉴
+// 맵 꾸미기: 관상용 물 재질 · 직접 만든 구조물(석등 · 집 · 상자 · 통 · 장작 · 제단) · 마을 배치 메뉴
 // 배치는 씬의 "Dressing" 묶음에만 하므로 다시 실행하면 통째로 새로 만듦 (지형 · 웨이브 · 포탈은 그대로)
 public static class MapDressing
 {
@@ -364,6 +364,19 @@ public static class MapDressing
         return SavePrefab(root);
     }
 
+    // 탐색 지역들이 이름으로 불러 쓰는 폐허 프리팹(석등 · 제단 · 무너진 도리이 · 불티)을 다시 만듦
+    [MenuItem("Tools/Map/Dressing/Rebuild Ruins Prefabs")]
+    static void RebuildRuins()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        Mats m = LoadMats();
+        BuildStoneLantern(m);
+        BuildAltar(m);
+        BuildBrokenTorii(m);
+        BuildEmbers();
+        AssetDatabase.SaveAssets();
+    }
+
     // 흑뢰의 제단: 3단 돌 기단 · 검은 비석(푸른 번개 문양이 빛남) · 금줄(새끼줄 · 종이 술) · 양옆 석등 자리
     static GameObject BuildAltar(Mats m)
     {
@@ -595,83 +608,6 @@ public static class MapDressing
             if (InPond(theme, p - theme.origin, 0.5f)) continue;
             Place(roads[rng.Next(roads.Length)], root, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward, 2.6f, 0.08f, true); // 통과하지 않게 충돌 유지
         }
-    }
-
-    // ===== 보스 구역 (흑뢰의 제단) =====
-    // 공터(반지름 20)는 비워 둠. 가장자리 석등 고리(몇 개는 쓰러짐) · 벽 너머 동쪽 제단 · 서쪽 무너진 도리이 · 큰 바위 · 불티
-    [MenuItem("Tools/Map/Dressing/Boss Zone (InGame)")]
-    static void DressBoss()
-    {
-        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (!EditorSceneManager.GetActiveScene().path.EndsWith("InGame.unity"))
-        {
-            Debug.LogWarning("[Dressing] InGame 씬을 열고 실행하세요.");
-            return;
-        }
-        var theme = AssetDatabase.LoadAssetAtPath<ZoneTheme>("Assets/11.Data/Zone/Zone4_Boss.asset");
-        GameObject zone = theme != null ? GameObject.Find(theme.zoneName) : null;
-        if (zone == null) { Debug.LogWarning("[Dressing] 보스 구역(Zone_4_Boss)을 찾지 못했습니다."); return; }
-
-        Mats m = LoadMats();
-        GameObject lantern = BuildStoneLantern(m), altar = BuildAltar(m), torii = BuildBrokenTorii(m), embers = BuildEmbers();
-        GameObject[] rocks = theme.wallRocks != null ? theme.wallRocks.Where(r => r != null).ToArray() : new GameObject[0];
-        GameObject[] logs = Pack("Stumps Roots and Branches/Prefabs Moss Cover/prefab_{0}.prefab", "dead_log_01_Moss", "dead_log_03_Moss", "beech_forest_stump_01_1_Moss");
-
-        Transform root = NewDressing(zone.transform);
-        var rng = new System.Random(335);
-        Vector3 c = theme.origin;
-        int count = 0;
-
-        // 석등 고리: 24°마다, 남북 문 앞은 비움. 4개 중 하나는 쓰러져 불이 꺼짐
-        float ringR = theme.combatRadius + 1.4f;
-        int index = 0;
-        for (float a = 0f; a < 360f; a += 24f)
-        {
-            if (Mathf.Abs(Mathf.DeltaAngle(a, 90f)) < 24f || Mathf.Abs(Mathf.DeltaAngle(a, 270f)) < 24f) continue;
-            Vector3 dir = Dir(a);
-            Transform l = Place(lantern, root, c + dir * ringR, -dir, 0f);
-            if (index++ % 4 == 2) // 쓰러진 석등
-            {
-                l.rotation = Quaternion.LookRotation(-dir, Vector3.up) * Quaternion.Euler(-78f, (float)rng.NextDouble() * 40f - 20f, 0f); // 바깥으로 쓰러짐
-                l.position += Vector3.up * 0.25f + dir * 0.6f;
-                foreach (Light light in l.GetComponentsInChildren<Light>()) light.enabled = false;
-                foreach (Renderer r in l.GetComponentsInChildren<Renderer>())
-                    if (r.sharedMaterial == m.paper) r.sharedMaterial = m.stone;
-            }
-            count++;
-        }
-
-        // 벽 너머 동쪽 제단(공터를 봄) · 서쪽 무너진 도리이
-        Place(altar, root, c + Dir(0f) * (theme.wallRadius + 6f), -Dir(0f), 0f, 0.4f, true);
-        Place(torii, root, c + Dir(180f) * (theme.wallRadius + 5f), -Dir(180f), 0f, 0.1f, true);
-        count += 2;
-
-        // 큰 바위: 벽 너머 사이사이, 높이 들쭉날쭉
-        foreach (float a in new[] { 25f, 70f, 115f, 160f, 205f, 250f, 290f, 335f })
-        {
-            if (rocks.Length == 0) break;
-            float r = theme.wallRadius + 7f + (float)rng.NextDouble() * 5f;
-            Transform rock = Place(rocks[rng.Next(rocks.Length)], root, c + Dir(a + (float)rng.NextDouble() * 10f - 5f) * r,
-                Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward, 7f + (float)rng.NextDouble() * 5f, 1f, true);
-            rock.rotation *= Quaternion.Euler((float)rng.NextDouble() * 16f - 8f, 0f, (float)rng.NextDouble() * 16f - 8f);
-            count++;
-        }
-
-        // 공터 가장자리 쓰러진 통나무 · 그루터기 (전투 공간 밖)
-        for (int i = 0; i < 6 && logs.Length > 0; i++)
-        {
-            float a = (float)rng.NextDouble() * 360f;
-            if (Mathf.Abs(Mathf.DeltaAngle(a, 90f)) < 20f || Mathf.Abs(Mathf.DeltaAngle(a, 270f)) < 20f) continue;
-            Vector3 p = c + Dir(a) * (theme.combatRadius + 2.2f + (float)rng.NextDouble() * 0.6f);
-            Place(logs[rng.Next(logs.Length)], root, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward, 2.6f, 0.15f, false);
-            count++;
-        }
-
-        var ember = (GameObject)PrefabUtility.InstantiatePrefab(embers, root);
-        ember.transform.position = c + Vector3.up * 0.5f;
-
-        EditorSceneManager.MarkSceneDirty(zone.scene);
-        Debug.Log($"[Dressing] 보스 구역 꾸미기 · 석등 · 제단 · 도리이 · 바위 등 {count}개 + 불티 → 씬을 저장하세요");
     }
 
     // ===== 화톳불 (篝火): 돌 받침 + 쇠 삼발이 · 쇠 바구니 + 장작 · 숯불 · 불꽃 =====

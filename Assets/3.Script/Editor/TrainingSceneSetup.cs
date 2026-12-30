@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // Tools/Setup/Training Scene — 타이틀 TRAINING으로 들어가는 자유 연습장 (다시 실행해도 됨)
-//  1) 처음 한 번: SampleScene을 복사해 Training.unity로 (플레이어 · 카메라 · HUD · 메뉴 그대로)
+//  1) 처음 한 번: Trial을 복사해 Training.unity로 (플레이어 · 카메라 · HUD · 메뉴 그대로)
 //  2) 본편 구역 · 적을 지우고 수련장과 같은 겉모습의 마당 하나 생성 (출구 없이 닫힌 마당)
 //  3) 허수아비 5 (앞쪽 줄) + 공격하는 수련 상대 3 (서 · 동 · 북, 각자 자기 자리 근처에서만 싸움)
 //  4) 스킬트리 전부 해금(패시브 포함) + TrainingMode(뇌기 무한 · 체력 회복 · F5 보스 1:1) + 녹화 모드(F10) + 빌드 설정
@@ -32,7 +32,7 @@ public static class TrainingSceneSetup
         }
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null && !AssetDatabase.CopyAsset(TutorialSceneSetup.SourceScenePath, ScenePath))
         {
-            Debug.LogError("[Training] SampleScene을 복사하지 못했습니다.");
+            Debug.LogError("[Training] Trial 씬을 복사하지 못했습니다.");
             return;
         }
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);

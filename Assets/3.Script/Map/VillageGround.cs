@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 // 마을 바닥의 자잘한 흰 점(자갈 반짝임) 줄이기. 마을 씬이 열릴 때 스스로 생김 (씬 수정 없음)
 // 팩 텍스처는 밉맵이 일부러 날카롭게(-1) 들어와 있어 매끈한 캐릭터 옆에서 바닥만 지글거림 → 마을에 있는 동안만 부드럽게
-// 같은 텍스처를 던전 · 본편도 쓰므로 씬을 나갈 때 원래 값으로 되돌림
+// 같은 텍스처를 다른 지역도 쓰므로 씬을 나갈 때 원래 값으로 되돌림
 public class VillageGround : MonoBehaviour
 {
     const float MipBias = 1f;

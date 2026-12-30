@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-// 던전(뇌운 협곡) 날씨: 비 + 가끔 먼 하늘에 번개 → 잠시 뒤 천둥. DungeonDirector가 실행 중에 붙임 (씬 연결 없음)
+// 뇌운 협곡 · 흑뢰의 제단 날씨: 비 + 가끔 먼 하늘에 번개 → 잠시 뒤 천둥. RegionDirector · BlackAltar가 실행 중에 붙임 (씬 연결 없음)
 //  - 비: 카메라 주변에만 내림 (어디를 가도 같은 양). 빗소리는 계속 반복
 //  - 번개: 7~15초마다. 햇빛 · 화면이 번쩍 + 먼 하늘에 번개 줄기, 거리만큼 늦게 천둥 (가까우면 찢어지는 소리, 멀면 우르르)
 //  - 소리: Resources/Audio/Weather (rain_loop, thunder_01 = 가까운 천둥, 02~ = 먼 천둥)

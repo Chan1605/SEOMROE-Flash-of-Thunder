@@ -355,7 +355,7 @@ flowchart LR
 
 ```
 Assets/
-├── 1.Scene/        Title · Loading · Tutorial · Village · SanmunForest · ThunderGorge · DarkTemple · BlackAltar · InGame(시련의 터) · Training
+├── 1.Scene/        Title · Loading · Tutorial · Village · SanmunForest · ThunderGorge · DarkTemple · BlackAltar · Trial(시련의 터) · Training
 ├── 3.Script/
 │   ├── Player/     PlayerCombat · PlayerSkill(partial) · PlayerEnchant · PlayerUltimate(partial) · PlayerSteal(partial) · 방어 · 연출 · 사운드
 │   ├── Combat/     AttackData · SkillData · DamageInfo · CombatTime · WeaponHitbox · ThunderBolt3D · SkillTree

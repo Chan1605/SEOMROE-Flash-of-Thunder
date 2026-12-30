@@ -254,7 +254,7 @@ public class SettingsMenu : MonoBehaviour
 
         float y = 590f;
         // 게임 중이고 타이틀 씬이 빌드에 있으면 타이틀로 돌아가기 (진행 상태는 버림)
-        // 본편 · 던전 · 수련장에서 마을로 (진행 상태는 이어받음)
+        // 지역 · 시련의 터 · 수련장에서 마을로 (진행 상태는 이어받음)
         // 연습장은 마을 포탈로 왔을 때만, 떠나기 전 저장본 그대로 돌아감 (전부 해금을 본편에 가져오지 않게). 타이틀에서 온 연습장은 숨김
         string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         bool training = scene == "Training";

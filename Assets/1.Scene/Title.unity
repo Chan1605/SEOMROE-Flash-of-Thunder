@@ -408,7 +408,6 @@ MonoBehaviour:
   thunderClips: []
   thunderVolume: 0.8
   tutorialScene: Tutorial
-  mainScene: InGame
   trainingScene: Training
   villageScene: Village
   accent: {r: 0.95, g: 0.8, b: 0.45, a: 1}

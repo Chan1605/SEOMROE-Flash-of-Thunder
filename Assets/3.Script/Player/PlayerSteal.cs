@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-// 기술 강탈: 본편(InGame · Dungeon) 플레이어에 실행 중 자동으로 붙음. 연습장은 StealArena가 도전 중에만 켬
+// 기술 강탈: 본편(탐색 지역 · 시련의 터) 플레이어에 실행 중 자동으로 붙음. 연습장은 StealArena가 도전 중에만 켬
 //  처형(F)한 적의 기술을 빼앗아 E로 씀. 본편은 한 번 빼앗으면 영구히 익히고, 무엇을 끼울지는 화톳불에서 고름 (Arts)
 //  연습장 도전은 예전대로: 한 번에 하나만 → 다른 적을 처형하면 바뀜, 쓰러지면 잃음
 //  돌진 베기: 앞의 무리를 꿰뚫으며 날려 버리고 끝에서 내려찍음 (돌격병과 같은 내려베기 동작)
@@ -87,7 +87,7 @@ public partial class PlayerSteal : MonoBehaviour
     readonly HashSet<IDamageable> hits = new HashSet<IDamageable>();
 
     // ===== 자동 부착 =====
-    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName, TempleMap.SceneName, AltarMap.SceneName };
+    static readonly string[] Scenes = { SceneTransition.TrialScene, ForestMap.SceneName, GorgeMap.SceneName, TempleMap.SceneName, AltarMap.SceneName };
     static PlayerSteal current;
     static int keyHeldFrame = -9;
     bool carried;      // 본편: 익힌 기술(Arts)을 끼우고 씀

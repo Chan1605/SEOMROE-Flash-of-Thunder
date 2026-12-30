@@ -400,26 +400,9 @@ public static class TempleRegionSetup
 
     static ZoneTheme Theme()
     {
-        const string path = ZoneFolder + "Temple.asset";
-        var t = AssetDatabase.LoadAssetAtPath<ZoneTheme>(path);
-        if (t != null) return t;
-        AssetDatabase.CopyAsset(ZoneFolder + "Zone3_Temple.asset", path);
-        t = AssetDatabase.LoadAssetAtPath<ZoneTheme>(path);
-        t.zoneName = "Temple";
-        t.displayNumber = "";
-        t.displayName = "불 꺼진 절";
-        t.overheadParticles = new GameObject[0];
-        t.groundParticles = new GameObject[0]; // 빛을 안 받는 안개 조각이라 어둠 속에서 회색 덩어리로 보임
-        t.treeHeight = new Vector2(11f, 18f);
-        t.waterMaterial = AssetDatabase.LoadAssetAtPath<ZoneTheme>(ZoneFolder + "Zone2_Forest.asset").waterMaterial;
-        // 새벽: 낮은 해와 옅은 안개
-        t.skybox = AssetDatabase.LoadAssetAtPath<Material>(ZoneFolder + "Forest Look/Forest_Sky_Dusk.mat");
-        t.fogColor = new Color(0.66f, 0.55f, 0.52f);
-        t.fogDensity = 0.011f;
-        t.sunColor = new Color(1f, 0.79f, 0.6f);
-        t.sunEuler = new Vector3(24f, -68f, 0f);
-        EditorUtility.SetDirty(t);
-        AssetDatabase.SaveAssets();
+        // 값은 테마 에셋에 저장돼 있음 (처음 만들 때 복사한 예전 폐사찰 테마는 지움)
+        var t = AssetDatabase.LoadAssetAtPath<ZoneTheme>(ZoneFolder + "Temple.asset");
+        if (t == null) Debug.LogError("[Temple] Temple.asset이 없습니다. git에서 되돌린 뒤 실행하세요.");
         return t;
     }
 

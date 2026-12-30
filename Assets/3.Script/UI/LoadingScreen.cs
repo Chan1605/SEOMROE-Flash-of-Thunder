@@ -16,9 +16,9 @@ public class LoadingScreen : MonoBehaviour
     static readonly string[,] Places =
     {
         { "Tutorial", "수련장", "노을 진 수련 마당" },
-        { "InGame", "시련의 터", "끝없이 밀려오는 적을 얼마나 버틸 수 있는가" }, // 예전 본편 씬. 이제 흑뢰를 벤 뒤 시련의 터로만 감
+        { SceneTransition.TrialScene, "시련의 터", "끝없이 밀려오는 적을 얼마나 버틸 수 있는가" },
         { "Training", "연습장", "모든 기술을 마음껏 시험하는 마당" },
-        { "Dungeon", "뇌운 협곡", "봉인 셋을 풀고 수문장을 쓰러뜨려라" },
+
         { "Village", "산문 아랫마을", "길을 떠나기 전 숨을 고르는 곳" }, // 마을
         { ForestMap.SceneName, "산문 숲", "갈림길 너머에 무엇이 있을까" }, // 탐색 지역
         { GorgeMap.SceneName, "뇌운 협곡", "벼락이 멎지 않는 바위 골짜기" },
@@ -58,16 +58,7 @@ public class LoadingScreen : MonoBehaviour
         string place = sceneName, sub = "";
         for (int i = 0; i < Places.GetLength(0); i++)
             if (Places[i, 0] == sceneName) { place = Places[i, 1]; sub = Places[i, 2]; }
-        if (sceneName == "InGame" && RunState.HasFlag(DungeonDirector.ClearedFlag)) // 씬 이름 변경 · 던전에서 돌아갈 때
-        {
-            place = "흑뢰의 제단";
-            sub = "협곡을 지나 마지막 제단으로";
-        }
-        if (sceneName == "InGame" && !string.IsNullOrEmpty(RunState.SpawnAt) && RunState.SpawnAt.Contains("Trial")) // [변경] 클리어 후 마을 → 시련의 터
-        {
-            place = "시련의 터";
-            sub = "끝없이 밀려오는 적을 얼마나 버틸 수 있는가";
-        }
+
         placeText.text = place;
         placeSub.text = sub;
 

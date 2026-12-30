@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 // 실사 숲(NatureManufacture Forest Environment) 적용: 구역 테마의 나무 · 바위 · 풀 · 지형 질감을 새 팩으로 바꾸고 그 구역을 다시 생성
-// Tools/Map/Forest Pack/...  (InGame 씬을 열어 두고 실행)
+// Tools/Map/Forest Pack/...  (시련의 터 메뉴는 Trial 씬을 열어 두고 실행)
 //  - 카툰 테마 백업 · 되돌리기는 옛 맵 소스 정리와 함께 삭제
 //  - 구역 이름 · 크기 · 문 · 웨이브 · 정자 같은 랜드마크 · 하늘 · 안개는 그대로 (나무 · 바위 · 풀 · 바닥만)
 public static class ForestPackSetup
@@ -19,32 +19,18 @@ public static class ForestPackSetup
     const string LookName = "ForestLook";
     const string WindName = "NM_Wind";
 
-    // ZoneGenerator 메뉴와 같은 순서
-    static readonly (string theme, string menu)[] Zones =
-    {
-        ("Zone1_Sanmun", "Tools/Map/Generate Zone 1 (Sanmun)"),
-        ("Zone2_Forest", "Tools/Map/Generate Zone 2 (Forest)"),
-        ("Zone3_Temple", "Tools/Map/Generate Zone 3 (Temple)"),
-        ("Zone4_Boss", "Tools/Map/Generate Boss Zone"),
-        ("Zone3_Trial", "Tools/Map/Generate Trial"),
-    };
+    const string TrialTheme = "Zone3_Trial", TrialMenu = "Tools/Map/Generate Trial"; // ZoneGenerator 메뉴
 
-    [MenuItem("Tools/Map/Forest Pack/Apply To Zone 1 (Sanmun)")]
-    static void ApplyZone1() => Apply(0, 1);
-
-    [MenuItem("Tools/Map/Forest Pack/Apply To All Zones")]
-    static void ApplyAll() => Apply(0, Zones.Length);
-
-    // 본편 외 씬: 씬마다 열어서 테마 교체 → 소품 · 지형 질감만 다시 생성 (결계 · 포탈 · 진행기 연결 유지) → 저장
+    // 시련의 터 외 씬: 씬마다 열어서 테마 교체 → 소품 · 지형 질감만 다시 생성 (결계 · 포탈 · 진행기 연결 유지) → 저장
     static readonly (string scene, string[] themes)[] OtherScenes =
     {
-        ("Assets/1.Scene/Dungeon.unity", new[] { "Dungeon_West", "Dungeon_East", "Dungeon_North", "Dungeon_Hub" }),
+
         ("Assets/1.Scene/Village.unity", new[] { "Village_Square" }),
         ("Assets/1.Scene/Tutorial.unity", new[] { "Tutorial_Yard" }),
         ("Assets/1.Scene/Training.unity", new[] { "Training_Yard" }),
     };
 
-    [MenuItem("Tools/Map/Forest Pack/Apply To Other Scenes (Dungeon · Village · Tutorial · Training)")]
+    [MenuItem("Tools/Map/Forest Pack/Apply To Other Scenes (Village · Tutorial · Training)")]
     static void ApplyOtherScenes()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -87,21 +73,20 @@ public static class ForestPackSetup
         return theme;
     }
 
-    // 숲 분위기 전체 적용. 분위기 3종: 낮(본편 1~3) · 노을(보스 · 시련 · 수련장 · 연습장) · 밤(던전 · 마을)
+    // 숲 분위기 전체 적용. 분위기 3종: 낮 · 노을(시련 · 수련장 · 연습장) · 밤(마을). 색보정 프로필은 탐색 지역도 같이 씀
     enum Mood { Day, Dusk, Night }
 
     static Mood MoodOf(string themeName)
     {
-        if (themeName.StartsWith("Dungeon") || themeName.StartsWith("Village")) return Mood.Night;
-        if (themeName == "Zone4_Boss" || themeName == "Zone3_Trial" || themeName.StartsWith("Tutorial") || themeName.StartsWith("Training")) return Mood.Dusk;
+        if (themeName.StartsWith("Village")) return Mood.Night;
+        if (themeName == TrialTheme || themeName.StartsWith("Tutorial") || themeName.StartsWith("Training")) return Mood.Dusk;
         return Mood.Day;
     }
 
     // 씬마다 주변광 세기 (밤 씬은 하늘이 어두워 주변광이 거의 없음 → 크게 올림)
     static readonly (string scene, float ambient)[] AmbientScenes =
     {
-        ("Assets/1.Scene/InGame.unity", 1.15f),
-        ("Assets/1.Scene/Dungeon.unity", 1.3f), // 1.6 → 1.3
+        ("Assets/1.Scene/Trial.unity", 1.15f),
         ("Assets/1.Scene/Village.unity", 1.3f),
         ("Assets/1.Scene/Tutorial.unity", 1.15f),
         ("Assets/1.Scene/Training.unity", 1.15f),
@@ -136,25 +121,17 @@ public static class ForestPackSetup
         Debug.Log("[ForestPack] 밝기 갱신 · 색보정 3종 + 씬 주변광 저장 완료");
     }
 
-    [MenuItem("Tools/Map/Forest Pack/Forest Look/Zone 1 (Sanmun)")]
-    static void LookZone1()
+    [MenuItem("Tools/Map/Forest Pack/Forest Look/Trial")]
+    static void LookTrial()
     {
-        if (!InGameOpen()) return;
-        ApplyLook(0);
-        Debug.Log("[ForestPack] 구역 1 숲 분위기 적용 → 씬을 저장하세요");
-    }
-
-    [MenuItem("Tools/Map/Forest Pack/Forest Look/All Zones (InGame)")]
-    static void LookAllZones()
-    {
-        if (!InGameOpen()) return;
-        for (int i = 0; i < Zones.Length; i++) ApplyLook(i);
+        if (!TrialOpen()) return;
         SetAmbient(EditorSceneManager.GetActiveScene().path);
-        Debug.Log($"[ForestPack] 본편 {Zones.Length}개 구역 숲 분위기 적용 → 씬을 저장하세요");
+        ApplyLook();
+        Debug.Log("[ForestPack] 시련의 터 숲 분위기 적용 → 씬을 저장하세요");
     }
 
     // 다른 씬은 결계 · 포탈 연결 때문에 소품만 다시 만들고(RebuildProps), 구역이 없는 씬 분위기는 에디터에서 RenderSettings로 저장
-    [MenuItem("Tools/Map/Forest Pack/Forest Look/Other Scenes (Dungeon · Village · Tutorial · Training)")]
+    [MenuItem("Tools/Map/Forest Pack/Forest Look/Other Scenes (Village · Tutorial · Training)")]
     static void LookOtherScenes()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -192,13 +169,13 @@ public static class ForestPackSetup
         Debug.Log($"[ForestPack] 다른 씬 구역 {zones}개 숲 분위기 적용 · 저장 완료");
     }
 
-    static void ApplyLook(int index)
+    static void ApplyLook()
     {
         EnsureFolders();
         var set = Load();
-        ZoneTheme theme = PrepareTheme(Zones[index].theme, set);
+        ZoneTheme theme = PrepareTheme(TrialTheme, set);
         if (theme == null) return;
-        Mood mood = MoodOf(Zones[index].theme);
+        Mood mood = MoodOf(TrialTheme);
         ApplyLookTo(theme, set, mood);
         // 본편만 지형까지 다시 만듦 → 자연스러운 언덕 · S자 길 · 완만한 길가 (다른 씬은 소품만 다시 만들어서 지형 값은 안 바꿈)
         theme.pathMeander = 7f;
@@ -207,7 +184,7 @@ public static class ForestPackSetup
         theme.corridorFade = 11f;
         EditorUtility.SetDirty(theme);
         AssetDatabase.SaveAssets();
-        EditorApplication.ExecuteMenuItem(Zones[index].menu); // 웨이브 · 직접 둔 오브젝트 유지
+        EditorApplication.ExecuteMenuItem(TrialMenu); // 웨이브 · 직접 둔 오브젝트 유지
 
         EnsureLookVolume(theme, mood);
         EnsureWind();
@@ -262,10 +239,8 @@ public static class ForestPackSetup
         theme.wallRocks = Concat(set.wallRocks,
             Prefabs("Stumps Roots and Branches/Prefabs Moss Cover/prefab_{0}.prefab", "dead_log_01_Moss", "dead_log_03_Moss", "beech_old_roots_01_Moss"));
 
-        // [변경] 관상용 연못: 구역 2 숲길(공터 서쪽 가장자리) · 마을(광장 동쪽). 위치 = 구역 중심 기준 x, z
-        if (theme.name == "Zone2_Forest")
-            theme.ponds = new[] { new ZoneTheme.Pond { position = new Vector2(-10.5f, -3f), radius = 4.2f } };
-        else if (theme.name == "Village_Square")
+        // [변경] 관상용 연못: 마을(광장 동쪽). 위치 = 구역 중심 기준 x, z
+        if (theme.name == "Village_Square")
             theme.ponds = new[] { new ZoneTheme.Pond { position = new Vector2(18f, 3f), radius = 6.5f } };
         if (theme.ponds != null && theme.ponds.Length > 0)
         {
@@ -281,7 +256,7 @@ public static class ForestPackSetup
     }
 
     // [변경] 마을 전용 지형 레이어: 자갈이 캐릭터보다 두 배쯤 밝아 어두운 옷이 오려 붙인 것처럼 보였음 → 어둡게 · 요철과 광택을 줄임
-    // 던전 · 본편과 같은 레이어를 쓰므로 사본을 만들어 마을만 바꿈 (자갈의 자잘한 흰 점은 VillageGround가 플레이 중에 눌러 줌)
+    // 탐색 지역과 같은 레이어를 쓰므로 사본을 만들어 마을만 바꿈 (자갈의 자잘한 흰 점은 VillageGround가 플레이 중에 눌러 줌)
     const string VillageSuffix = "_Village";
 
     static void UseVillageLayers(ZoneTheme theme)
@@ -429,9 +404,10 @@ public static class ForestPackSetup
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    static void Apply(int from, int to)
+    [MenuItem("Tools/Map/Forest Pack/Apply To Trial")]
+    static void ApplyTrial()
     {
-        if (!InGameOpen()) return;
+        if (!TrialOpen()) return;
         if (!AssetDatabase.IsValidFolder("Assets/NatureManufacture Assets"))
         {
             Debug.LogError("[ForestPack] NatureManufacture Assets 폴더가 없습니다. 팩과 URP 17.1 지원팩을 먼저 Import하세요.");
@@ -439,14 +415,11 @@ public static class ForestPackSetup
         }
 
         var set = Load();
-        for (int i = from; i < to; i++)
-        {
-            if (PrepareTheme(Zones[i].theme, set) == null) continue; // 교체를 다른 씬 메뉴와 공용으로
-            EditorApplication.ExecuteMenuItem(Zones[i].menu); // 이 구역만 다시 생성 (웨이브 · 직접 배치한 오브젝트는 유지)
-        }
+        if (PrepareTheme(TrialTheme, set) == null) return; // 교체를 다른 씬 메뉴와 공용으로
+        EditorApplication.ExecuteMenuItem(TrialMenu); // 다시 생성 (웨이브 · 직접 배치한 오브젝트는 유지)
         EnsureWind();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log($"[ForestPack] {to - from}개 구역에 실사 숲 적용 · 나무 {set.trees.Length} · 바위 {set.wallRocks.Length} · 풀 {set.arenaCover.Length}/{set.outerCover.Length} → 씬을 저장하세요");
+        Debug.Log($"[ForestPack] 시련의 터에 실사 숲 적용 · 나무 {set.trees.Length} · 바위 {set.wallRocks.Length} · 풀 {set.arenaCover.Length}/{set.outerCover.Length} → 씬을 저장하세요");
     }
 
     // 핵심: 테마의 배치 목록만 교체. 크기 범위는 실사 너도밤나무에 맞게 키우고 개수는 성능을 위해 조금 줄임
@@ -922,11 +895,11 @@ public static class ForestPackSetup
         wind.name = WindName;
     }
 
-    static bool InGameOpen()
+    static bool TrialOpen()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return false;
-        if (EditorSceneManager.GetActiveScene().name == "InGame") return true;
-        Debug.LogError("[ForestPack] InGame 씬을 열어 두고 실행하세요.");
+        if (EditorSceneManager.GetActiveScene().name == SceneTransition.TrialScene) return true;
+        Debug.LogError("[ForestPack] Trial 씬을 열어 두고 실행하세요.");
         return false;
     }
 }

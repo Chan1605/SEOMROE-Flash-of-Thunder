@@ -4,11 +4,11 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "NoeGeom/Zone Theme", fileName = "ZoneTheme")]
 public class ZoneTheme : ScriptableObject
 {
-    public string zoneName = "Zone_1_Sanmun";
+    public string zoneName = "Zone";
     public int seed = 1;
-    // 구역 중심 위치. Generate All Zones가 구역 순서대로 북쪽(+Z)에 이어 붙이며 자동으로 채움
+    // 구역 중심 위치
     public Vector3 origin;
-    // HUD 구역 배너 문구 (예: "구역 1" / "산문")
+    // HUD 구역 배너 문구 (예: "시련" / "시련의 터")
     public string displayNumber = "";
     public string displayName = "";
 
@@ -16,7 +16,7 @@ public class ZoneTheme : ScriptableObject
     public float combatRadius = 16f;   // 이 안은 장애물 없이 비워 둠
     public float wallRadius = 19f;     // 바위 벽과 투명 벽 위치
     public float gateHalfWidth = 3.5f; // 남(입구)·북(출구) 문 폭의 절반
-    // 문이 나는 방향 (던전 허브 · 갈래 방용). 본편 구역은 남 · 북 그대로
+    // 문이 나는 방향 (기본 남 · 북)
     public bool gateSouth = true, gateNorth = true, gateEast, gateWest;
 
     // 난이도: 이 구역 웨이브 적의 체력 · 공격력 배율, 동시에 공격하는 적 수
@@ -35,6 +35,7 @@ public class ZoneTheme : ScriptableObject
     public float hillRoughness = 0f;
     public float pathMeander = 0f;
     public float corridorFade = 6f; // 길 양옆 비탈 폭 (클수록 완만 · 길가는 투명 벽이 막음)
+    public float deadEndSouth = 0f; // 남쪽 길을 중심에서 이만큼 떨어진 곳부터 언덕으로 닫음 (0 = 지형 끝까지 길)
     public float valleyWidth = 0f;  // 길 양옆 이 폭 안의 언덕을 낮춰 협곡 대신 완만한 골짜기로 (0 = 끔)
     public TerrainLayer slopeLayer; // 가파른 비탈에 칠할 질감 (돌 등) · 늘어진 낙엽 질감을 가림
     public TerrainLayer groundLayer;

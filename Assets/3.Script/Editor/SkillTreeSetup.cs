@@ -160,20 +160,16 @@ public static class SkillTreeSetup
         return mat;
     }
 
-    // InGame 화톳불 위치 고정 (11/19 사용자가 직접 맞춘 값). 셋업을 다시 돌려도 이 자리 · 방향으로 맞춤
+    // 시련의 터 화톳불 위치 고정 (11/19 사용자가 직접 맞춘 값). 셋업을 다시 돌려도 이 자리 · 방향으로 맞춤
     static readonly Dictionary<string, (Vector3 position, float yaw)> FixedShrines = new Dictionary<string, (Vector3, float)>
     {
-        { "Shrine (Zone_1_Sanmun)", (new Vector3(2.5f, 0.483858f, -20.9f), -90f) },
-        { "Shrine (Zone_2_Forest)", (new Vector3(3.1f, 0f, 85.92f), -90f) },
-        { "Shrine (Zone_3_Temple)", (new Vector3(0.87f, 0f, 199.9f), -90f) },
-        { "Shrine (Zone_4_Boss)", (new Vector3(2.66f, 0f, 310.53f), -90f) },
-        { "Shrine (Zone_3_Trial)", (new Vector3(1.8f, 0f, 427.5f), -90f) },
+        { "Shrine (Zone_3_Trial)", (new Vector3(1.8f, 0f, -22.5f), -90f) },
     };
 
     // 각 구역 RespawnPoint 앞 오른쪽에 하나씩 (구역을 다시 생성해도 지워지지 않게 씬 루트 "Shrines" 아래)
     static int PlaceShrines(GameObject prefab)
     {
-        bool inGame = EditorSceneManager.GetActiveScene().name == "InGame";
+        bool trial = EditorSceneManager.GetActiveScene().name == SceneTransition.TrialScene;
         Transform[] respawns = Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
             .Where(t => t.name == "RespawnPoint").ToArray();
         Shrine[] existing = Object.FindObjectsByType<Shrine>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -191,7 +187,7 @@ public static class SkillTreeSetup
             Transform zone = r.parent != null && r.parent.parent != null ? r.parent.parent : r.parent;
             string name = zone != null ? $"Shrine ({zone.name})" : "Shrine";
             (Vector3 position, float yaw) fixedSpot = default;
-            bool hasFixed = inGame && FixedShrines.TryGetValue(name, out fixedSpot);
+            bool hasFixed = trial && FixedShrines.TryGetValue(name, out fixedSpot);
 
             // 같은 이름 화톳불이 이미 있으면 새로 만들지 않음 (고정 위치가 있으면 그 자리로 되돌림)
             Shrine same = existing.FirstOrDefault(s => s.name == name);

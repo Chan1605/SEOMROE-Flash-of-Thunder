@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZoneTheme
   zoneName: Zone_3_Trial
   seed: 3
-  origin: {x: 0, y: 0, z: 450}
+  origin: {x: 0, y: 0, z: 0}
   displayNumber: "\uC2DC\uB828"
   displayName: "\uC2DC\uB828\uC758 \uD130"
   combatRadius: 18
@@ -25,6 +25,7 @@ MonoBehaviour:
   gateEast: 0
   gateWest: 0
   strength: 1
+  healthStrength: 0
   maxAttackers: 3
   terrainSize: 110
   hillHeight: 14
@@ -33,6 +34,7 @@ MonoBehaviour:
   hillRoughness: 1
   pathMeander: 7
   corridorFade: 11
+  deadEndSouth: 36
   valleyWidth: 26
   slopeLayer: {fileID: 8574412962073106934, guid: 380990e4011ae7f468c10aa1fd332b23, type: 2}
   groundLayer: {fileID: 8574412962073106934, guid: 36273d67e33888e4bbc83a3981f39243, type: 2}

@@ -100,7 +100,7 @@ public class ZoneArena : MonoBehaviour
     public static event Action<ZoneArena> AnyFightStarted; // [변경] 전투 시작 · 재도전 (구역 평가 ZoneGrade)
     // 연출용 (ZoneFx): 적 등장 위치 / 웨이브 마지막 적이 쓰러진 위치 · 구역 마지막 웨이브인지
     public static event Action<Vector3> AnyEnemySpawned;
-    public static event Action<ZoneArena, EnemySwordsman> AnyEnemyCreated; // 생성 직후(Start 전) → 던전 중간보스 배율 · 이름
+
     public static event Action<ZoneArena, Vector3, bool> AnyWaveCleared;
     public static ZoneArena Fighting { get; private set; } // 지금 전투 중인 구역 (없으면 null)
     public static void NotifyEnemySpawned(Vector3 position) => AnyEnemySpawned?.Invoke(position); // 수련장 상대 등장도 같은 낙뢰 연출
@@ -232,42 +232,9 @@ public class ZoneArena : MonoBehaviour
     // 보스 웨이브는 그대로, 나머지는 배율 + 추가
     int ScaledCount(Wave wave)
     {
-        if (mergedWaves) return wave.count; // [변경] 합칠 때 웨이브마다 이미 배율 적용
         var enemy = wave.enemyPrefab.GetComponent<EnemySwordsman>();
         if (enemy != null && enemy.IsBoss) return wave.count;
         return Mathf.Max(1, Mathf.RoundToInt(wave.count * countScale) + extraPerWave);
-    }
-
-    // [변경] 웨이브를 기다리지 않고 한 번에: 모든 웨이브의 적을 한 무리로 합침 (웨이브마다 배율 · 추가 인원을 먼저 적용해 총원 유지)
-    //  정예 · 추가 적 종류가 다르면 추가 적 칸으로 넣음. 시련(무한)과 웨이브 1개짜리는 그대로
-    bool mergedWaves;
-
-    public void SpawnAllAtOnce()
-    {
-        if (mergedWaves || endless || waves.Count <= 1) return;
-        var merged = new Wave { enemyPrefab = null, count = 0, extras = new List<Group>() };
-        foreach (Wave w in waves)
-        {
-            if (w == null || w.enemyPrefab == null) continue;
-            int scaled = ScaledCount(w);
-            if (merged.enemyPrefab == null) merged.enemyPrefab = w.enemyPrefab;
-            if (w.enemyPrefab == merged.enemyPrefab) merged.count += scaled;
-            else merged.extras.Add(new Group { prefab = w.enemyPrefab, count = scaled });
-
-            if (w.elitePrefab != null && w.eliteCount > 0)
-            {
-                if (merged.elitePrefab == null) merged.elitePrefab = w.elitePrefab;
-                if (w.elitePrefab == merged.elitePrefab) merged.eliteCount += w.eliteCount;
-                else merged.extras.Add(new Group { prefab = w.elitePrefab, count = w.eliteCount });
-            }
-            foreach (Group g in w.extras)
-                if (g != null && g.prefab != null) merged.extras.Add(new Group { prefab = g.prefab, count = g.count });
-        }
-        if (merged.enemyPrefab == null) return;
-        waves.Clear();
-        waves.Add(merged);
-        mergedWaves = true;
-        if (logState) Debug.Log($"[Zone] {name} 웨이브 합침 · 기본 {merged.count} · 정예 {merged.eliteCount} · 추가 {merged.extras.Count}");
     }
 
     void SpawnWave(Wave wave)
@@ -311,8 +278,8 @@ public class ZoneArena : MonoBehaviour
             look.y = 0f;
             GameObject go = Instantiate(prefabs[i], pos, Quaternion.LookRotation(look.normalized, Vector3.up));
             var enemy = go.GetComponent<EnemySwordsman>();
-            if (theme != null) enemy.MultiplyScaling(theme.HealthStrength, theme.strength); // 구역 강도 (중간보스 · 시련 배율은 아래에서 덮어씀)
-            AnyEnemyCreated?.Invoke(this, enemy);
+            if (theme != null) enemy.MultiplyScaling(theme.HealthStrength, theme.strength); // 구역 강도 (시련 배율은 아래에서 덮어씀)
+
             enemy.DisableRespawn();
             enemy.MarkTemporary(); // 쓰러지면 가라앉아 사라짐 (미리 둔 적은 재시작 때 되살려야 하므로 제외)
             if (endless) // 웨이브 번호(0부터)만큼 배율
@@ -342,7 +309,7 @@ public class ZoneArena : MonoBehaviour
     {
         state = State.Cleared;
         SetActive(exitBarrier, false);
-        if (exitBarrier == null) SetActive(entranceBarrier, false); // 출구 없는 막다른 방(던전 갈래)은 들어온 문을 다시 엶
+        if (exitBarrier == null) SetActive(entranceBarrier, false); // 출구 없는 막다른 방은 들어온 문을 다시 엶
         if (Fighting == this) Fighting = null;
         Cleared?.Invoke();
         AnyCleared?.Invoke(this);

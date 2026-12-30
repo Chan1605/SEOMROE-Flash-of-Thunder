@@ -90100,7 +90100,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 10dc5d1b4ed6480f81d4db05f71a4cd7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VillagePortal
-  sceneName: InGame
+  sceneName: Trial
   spawnAt: 
   displayName: "\uC0B0\uBB38"
   lockedHint: "\uD751\uB8B0\uB97C \uBCA4 \uB4A4\uC5D0 \uC5F4\uB9BD\uB2C8\uB2E4"

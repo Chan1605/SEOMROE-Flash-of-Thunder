@@ -17,12 +17,12 @@ public class VillagePortal : MonoBehaviour
 {
     public const string VillageScene = "Village";
     public const string TutorialDoneFlag = "TutorialDone";
-    public const string ReturnPoint = "VillagePortals/Portal_Sanmun/Arrive"; // 본편 · 던전에서 돌아올 때 서는 자리
+    public const string ReturnPoint = "VillagePortals/Portal_Sanmun/Arrive"; // 시련의 터에서 돌아올 때 서는 자리
     public const string TutorialReturnPoint = "VillagePortals/Portal_Tutorial/Arrive"; // 수련장 · 연습장에서 돌아올 때
     public const string FromVillageFlag = "FromVillage"; // 마을 포탈로 떠났다는 표시 (연습장에서 마을로 돌아가기 허용)
 
     public enum When { Always, BeforeTutorial, AfterTutorial, Never, AfterClear, OnJourney } // OnJourney: 수련을 마치고 아직 흑뢰를 베기 전
-    public const string TrialSpawn = "Zone_3_Trial/Generated/RespawnPoint"; // [변경] 본편 시련의 터 입구
+    public const string TrialSpawn = "Zone_3_Trial/Generated/RespawnPoint"; // 시련의 터 입구
 
     // [변경] 진행에 따른 목적지. requireFlag가 켜져 있으면 이 경로 (scene이 비면 원래 씬)
     [System.Serializable]
@@ -34,7 +34,7 @@ public class VillagePortal : MonoBehaviour
         public string displayName;
     }
 
-    [SerializeField] string sceneName = "InGame";
+    [SerializeField] string sceneName = SceneTransition.TrialScene;
     [SerializeField] string spawnAt = "";
     [SerializeField] string displayName = "산문";
     [SerializeField] string lockedHint = "수련장을 먼저 마치세요";
@@ -120,8 +120,8 @@ public class VillagePortal : MonoBehaviour
     void Awake()
     {
         // [변경] 산문 포탈 기본 경로: 흑뢰 토벌 뒤엔 시련의 터 입구로
-        if (routes.Count == 0 && sceneName == SceneTransition.MainScene)
-            routes.Add(new Route { requireFlag = BossReward.ClearedFlag, scene = SceneTransition.MainScene, spawnAt = TrialSpawn, displayName = "시련의 터" });
+        if (routes.Count == 0 && sceneName == SceneTransition.TrialScene)
+            routes.Add(new Route { requireFlag = BossReward.ClearedFlag, scene = SceneTransition.TrialScene, spawnAt = TrialSpawn, displayName = "시련의 터" });
     }
     void OnDisable() => all.Remove(this);
 
