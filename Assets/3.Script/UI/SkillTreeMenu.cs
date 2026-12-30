@@ -4,16 +4,40 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.Video;
 
-// 화톳불 스킬트리: 갈래(일섬·검술·방어)별 노드를 고르면 오른쪽에 미리보기 영상 · 설명 · 비용, 해금 버튼
-//  - 상단 탭 기술 | 수련. 수련(패시브: 체력 · 뇌기 칸)은 영상 대신 "지금 → 해금 후" 수치를 크게 보여 줌
+// 화톳불 스킬트리: 상단 탭 강탈 | 번개 | 수련
+//  - 강탈: 빼앗아 익힌 기술을 끼우고 비급으로 키움 (SkillTreeMenu.Arts.cs). 연습장에서는 숨김
+//  - 번개: Q · 강림 · 궁극기 · 역뢰. 노드를 고르면 오른쪽에 미리보기 영상 · 설명 · 비용, 해금 버튼
+//  - 수련(패시브: 체력 · 뇌기 칸)은 영상 대신 "지금 → 해금 후" 수치를 크게 보여 줌
 //  - 화톳불(Shrine)에서 E로 열림 · 열려 있는 동안 일시정지 · ESC/Back으로 닫음
 //  - 씬에 이 컴포넌트가 있으면 스킬트리가 켜짐(SkillTree.Active) → 해금 전 기능은 잠김
 //  - 레벨업마다 스킬 포인트. 화톳불 근처에서는 화면 아래 "E 휴식" 안내
 // UI는 실행할 때 코드로 생성 (SettingsMenu와 같은 레이아웃 규칙). 배치·연결은 Tools/Setup/Skill Tree + Shrines
 // 타이틀 · 설정과 같은 모양: SHRINE(세리프) + ◆── + 캡션, 고른 탭 뒤 붓질, 갈래 제목 장식선, 금빛 구분선 (한글은 본문 글꼴 유지)
 [DefaultExecutionOrder(9000)]
-public class SkillTreeMenu : MonoBehaviour
+public partial class SkillTreeMenu : MonoBehaviour
 {
+    const int ArtTab = 0, ThunderTab = 1, TrainTab = 2;
+    static readonly string[] TabNames = { "강탈", "번개", "수련" };
+
+    // 갈래가 놓이는 자리. nodeTab · nodeBranch는 SkillTreeData.Node의 값
+    class Group
+    {
+        public string name;
+        public int tab, column, nodeTab, nodeBranch;
+        public float y = 300f; // 첫 노드의 높이
+    }
+    static readonly Group[] Groups =
+    {
+        new Group { name = "일섬 (Q)", tab = ThunderTab, column = 0, nodeTab = 0, nodeBranch = 0 },
+        new Group { name = "강림 (R) · 뇌기", tab = ThunderTab, column = 1, nodeTab = 0, nodeBranch = 1 },
+        new Group { name = "궁극기 (V)", tab = ThunderTab, column = 2, nodeTab = 2, nodeBranch = 0 },
+        new Group { name = "역뢰 · 회피", tab = ThunderTab, column = 2, nodeTab = 0, nodeBranch = 2, y = 676f },
+        new Group { name = "체력", tab = TrainTab, column = 0, nodeTab = 1, nodeBranch = 0 },
+        new Group { name = "뇌기", tab = TrainTab, column = 1, nodeTab = 1, nodeBranch = 1 },
+    };
+    static Group GroupOf(SkillTreeData.Node node) =>
+        System.Array.Find(Groups, g => g.nodeTab == node.tab && g.nodeBranch == node.branch) ?? Groups[0];
+
     public static SkillTreeMenu Instance { get; private set; }
 
     [SerializeField] SkillTreeData data;
@@ -73,6 +97,7 @@ public class SkillTreeMenu : MonoBehaviour
         boxSprite = UIKit.RoundRect(64, 64, 4f, 0f); // 모서리를 덜 둥글게 (타이틀의 각진 장식과 맞춤)
         outlineSprite = UIKit.RoundRect(64, 64, 4f, 2f);
         gradientSprite = UIKit.SharedGradient;
+        tab = unlockAllAtStart || Arts.Count == 0 ? ThunderTab : ArtTab; // 빼앗은 기술이 생기면 강탈 탭부터
         UIKit.EnsureEventSystem();
         displayFont = UIKit.DisplayFont(titleFont);
         BuildPrompt();
@@ -95,12 +120,14 @@ public class SkillTreeMenu : MonoBehaviour
         if (stats == null) stats = FindAnyObjectByType<PlayerStats>();
         if (stats != null) stats.LeveledUp += OnLeveledUp;
         SkillTree.Changed += Refresh;
+        Arts.Changed += Refresh;
     }
 
     void OnDisable()
     {
         if (stats != null) stats.LeveledUp -= OnLeveledUp;
         SkillTree.Changed -= Refresh;
+        Arts.Changed -= Refresh;
         if (IsOpen && GamePause.IsPaused) GamePause.Set(false);
         MenuOverlay.Hide(this);
     }
@@ -144,6 +171,7 @@ public class SkillTreeMenu : MonoBehaviour
             Cursor.visible = false;
         }
         if (IsOpen) Time.timeScale = 0f;
+        UpdateArtPunch();
         promptCanvas.gameObject.SetActive(promptShrine != null && !IsOpen && !GamePause.IsPaused);
     }
 
@@ -162,7 +190,8 @@ public class SkillTreeMenu : MonoBehaviour
         GamePause.Set(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        ShowTab(tab);
+        artSelected = artViews.Find(v => v.up == null && v.art == Arts.First) ?? artViews[0];
+        ShowTab(!unlockAllAtStart && Arts.Count > 0 && Arts.Scrolls > 0 ? ArtTab : tab); // 쓸 비급이 있으면 강탈 탭부터
     }
 
     public void Close() => closeRequested = true;
@@ -171,6 +200,17 @@ public class SkillTreeMenu : MonoBehaviour
     void Refresh()
     {
         if (pointsText == null) return;
+        if (resetText != null && resetConfirmUntil <= 0f)
+        {
+            int refund = tab == ArtTab ? Arts.Refund : Refund();
+            resetText.text = tab == ArtTab ? refund > 0 ? $"강화 되돌리기 (비급 +{refund})" : "강화 되돌리기" : refund > 0 ? $"스킬 초기화 (+{refund}P)" : "스킬 초기화";
+            resetText.color = refund > 0 ? Color.white : new Color(1f, 1f, 1f, 0.3f);
+        }
+        if (tab == ArtTab)
+        {
+            RefreshArts();
+            return;
+        }
         pointsText.text = $"SKILL POINTS   <color=#{ColorUtility.ToHtmlStringRGB(accent)}>{SkillTree.Points}</color>";
         foreach (NodeView v in views)
         {
@@ -191,12 +231,6 @@ public class SkillTreeMenu : MonoBehaviour
             v.Icon.color = new Color(1f, 1f, 1f, owned ? 1f : ready ? 0.85f : 0.4f);
             v.Name.rectTransform.offsetMin = new Vector2(icons ? 62f : 18f, 0f);
         }
-        if (resetText != null && resetConfirmUntil <= 0f)
-        {
-            int refund = Refund();
-            resetText.text = refund > 0 ? $"스킬 초기화 (+{refund}P)" : "스킬 초기화";
-            resetText.color = refund > 0 ? Color.white : new Color(1f, 1f, 1f, 0.3f);
-        }
         UpdatePreviewText();
     }
 
@@ -212,16 +246,21 @@ public class SkillTreeMenu : MonoBehaviour
     // 한 번 누르면 확인 문구, 3초 안에 다시 누르면 수련 효과를 되돌리고 포인트 반환
     void OnReset()
     {
-        int refund = Refund();
+        int refund = tab == ArtTab ? Arts.Refund : Refund();
         if (refund <= 0) return;
         if (resetConfirmUntil <= 0f)
         {
             resetConfirmUntil = Time.unscaledTime + 3f;
-            resetText.text = "한 번 더 누르면 초기화";
+            resetText.text = tab == ArtTab ? "한 번 더 누르면 되돌리기" : "한 번 더 누르면 초기화";
             resetText.color = accent;
             return;
         }
         resetConfirmUntil = 0f;
+        if (tab == ArtTab)
+        {
+            Arts.Respec();
+            return;
+        }
         foreach (SkillTreeData.Node n in nodes)
             if (n.cost > 0 && SkillTree.IsUnlocked(n.id)) ApplyPassive(n.id, -1f);
         SkillTree.Respec(refund);
@@ -301,6 +340,7 @@ public class SkillTreeMenu : MonoBehaviour
 
     void OnUnlock()
     {
+        if (tab == ArtTab) { UpgradeSelected(); return; }
         if (selected == null) return;
         if (!RequirementsMet(selected.Node)) return;
         if (!SkillTree.TryUnlock(selected.Node.id, selected.Node.cost)) return;
@@ -343,14 +383,30 @@ public class SkillTreeMenu : MonoBehaviour
     // 탭 전환: 그 탭의 노드만 보이고 첫 노드를 고름
     void ShowTab(int index)
     {
-        tab = Mathf.Clamp(index, 0, tabRoots.Count - 1);
+        tab = Mathf.Clamp(index, unlockAllAtStart ? ThunderTab : ArtTab, tabRoots.Count - 1);
+        resetConfirmUntil = 0f;
         for (int i = 0; i < tabRoots.Count; i++)
         {
             tabRoots[i].SetActive(i == tab);
             tabTexts[i].color = i == tab ? Color.white : dimText;
             tabLines[i].enabled = i == tab;
         }
-        if (selected == null || selected.Node.tab != tab) selected = views.Find(v => v.Node.tab == tab);
+        bool arts = tab == ArtTab;
+        artPanel.gameObject.SetActive(arts);
+        equipText.gameObject.SetActive(arts);
+        equipText2.gameObject.SetActive(false);
+        unlockText.gameObject.SetActive(!arts);
+        if (arts)
+        {
+            video.Stop();
+            videoFrame.gameObject.SetActive(true);
+            videoImage.gameObject.SetActive(false);
+            statText.gameObject.SetActive(false);
+            noVideoText.gameObject.SetActive(false);
+            Refresh();
+            return;
+        }
+        if (selected == null || GroupOf(selected.Node).tab != tab) selected = views.Find(v => GroupOf(v.Node).tab == tab);
         if (selected != null) Select(selected);
         Refresh();
     }
@@ -390,20 +446,21 @@ public class SkillTreeMenu : MonoBehaviour
         Text caption = UIKit.Text(root, "화톳불 · 스킬", bodyFont, 18, new Color(accent.r, accent.g, accent.b, 0.85f), TextAnchor.MiddleLeft);
         UIKit.Place(caption.rectTransform, 102f, 178f, 300f, 28f);
 
-        // 탭: 기술 | 수련 | 궁극기 (고른 탭은 하얗게 + 뒤에 붓질)
-        for (int i = 0; i < SkillTreeData.TabNames.Length; i++)
+        // 탭 (고른 탭은 하얗게 + 뒤에 붓질)
+        for (int i = 0; i < TabNames.Length; i++)
         {
             int index = i;
-            float tx = 430f + i * 130f;
+            float tx = 430f + (unlockAllAtStart ? i - 1 : i) * 130f;
             Image brush = UIKit.BrushBehind(root, tx - 22f, 100f, 150f, 52f, new Color(accent.r, accent.g, accent.b, 0.26f));
             tabLines.Add(brush);
-            Text t = UIKit.Text(root, SkillTreeData.TabNames[i], titleFont, 30, Color.white, TextAnchor.MiddleLeft);
+            Text t = UIKit.Text(root, TabNames[i], titleFont, 30, Color.white, TextAnchor.MiddleLeft);
             UIKit.Place(t.rectTransform, tx, 100f, 110f, 50f);
             t.raycastTarget = true;
             Button b = t.gameObject.AddComponent<Button>();
             b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => ShowTab(index));
             tabTexts.Add(t);
+            if (i == ArtTab && unlockAllAtStart) t.gameObject.SetActive(false); // 연습장: 끼운 것 · 비급은 본편의 것이라 건드리지 않음
         }
         Image headerLine = UIKit.Image(root, gradientSprite, new Color(accent.r, accent.g, accent.b, 0.45f));
         UIKit.Place(headerLine.rectTransform, 830f, 102f, 700f, 1f);
@@ -425,6 +482,7 @@ public class SkillTreeMenu : MonoBehaviour
         unlockText = UIKit.Text(root, "해금하기", titleFont, 32, Color.white, TextAnchor.MiddleRight);
         UIKit.Place(unlockText.rectTransform, 1420f, 1002f, 400f, 56f);
         unlockButton = UIKit.TextButton(unlockText, Color.white, accent, OnUnlock);
+        BuildArtButtons(root);
         resetText = UIKit.Text(root, "스킬 초기화", titleFont, 28, Color.white, TextAnchor.MiddleCenter); // 아래 가운데
         UIKit.Place(resetText.rectTransform, 760f, 1002f, 400f, 56f);
         UIKit.TextButton(resetText, Color.white, accent, OnReset);
@@ -434,44 +492,45 @@ public class SkillTreeMenu : MonoBehaviour
     // 갈래별 세로 열: 제목 + 노드 상자, 선행이 같은 갈래 바로 위 노드면 세로 연결선
     void BuildTree(RectTransform root)
     {
-        const float colX0 = 140f, colStep = 300f, boxW = 250f, boxH = 62f, rowY0 = 300f, rowStep = 92f;
+        const float colX0 = 140f, colStep = 300f, boxW = 250f, boxH = 62f, rowStep = 92f;
 
         // 탭마다 노드 묶음을 따로 두고 켜고 끔
-        var rowInBranch = new Dictionary<(int, int), int>();
-        var lastInBranch = new Dictionary<(int, int), SkillId>();
-        for (int t = 0; t < SkillTreeData.TabNames.Length; t++)
+        var rowInGroup = new Dictionary<Group, int>();
+        var lastInGroup = new Dictionary<Group, SkillId>();
+        foreach (string name in TabNames)
         {
-            var group = new GameObject(SkillTreeData.TabNames[t], typeof(RectTransform));
-            group.transform.SetParent(root, false);
-            UIKit.Stretch((RectTransform)group.transform);
-            tabRoots.Add(group);
+            var tabRoot = new GameObject(name, typeof(RectTransform));
+            tabRoot.transform.SetParent(root, false);
+            UIKit.Stretch((RectTransform)tabRoot.transform);
+            tabRoots.Add(tabRoot);
+        }
+        BuildArts((RectTransform)tabRoots[ArtTab].transform);
 
-            string[] branches = SkillTreeData.BranchNames[t];
-            for (int b = 0; b < branches.Length; b++)
-            {
-                Text branch = UIKit.Text(group.transform, branches[b], titleFont, 30, accent, TextAnchor.MiddleLeft);
-                UIKit.Place(branch.rectTransform, colX0 + b * colStep, 220f, boxW, 50f);
-                UIKit.Ornament(group.transform, colX0 + b * colStep, 250f, 200f, new Color(accent.r, accent.g, accent.b, 0.8f)); // 밑줄 → ◆── 장식선
-            }
+        foreach (Group g in Groups)
+        {
+            Transform parent = tabRoots[g.tab].transform;
+            float x = colX0 + g.column * colStep;
+            Text title = UIKit.Text(parent, g.name, titleFont, 30, accent, TextAnchor.MiddleLeft);
+            UIKit.Place(title.rectTransform, x, g.y - 80f, boxW, 50f);
+            UIKit.Ornament(parent, x, g.y - 50f, 200f, new Color(accent.r, accent.g, accent.b, 0.8f)); // ◆── 장식선
         }
 
         foreach (SkillTreeData.Node node in nodes)
         {
-            int t = Mathf.Clamp(node.tab, 0, tabRoots.Count - 1);
-            var parent = (RectTransform)tabRoots[t].transform;
-            int b = Mathf.Clamp(node.branch, 0, SkillTreeData.BranchNames[t].Length - 1);
-            rowInBranch.TryGetValue((t, b), out int r);
-            rowInBranch[(t, b)] = r + 1;
-            float x = colX0 + b * colStep;
-            float y = rowY0 + r * rowStep;
+            Group g = GroupOf(node);
+            var parent = (RectTransform)tabRoots[g.tab].transform;
+            rowInGroup.TryGetValue(g, out int r);
+            rowInGroup[g] = r + 1;
+            float x = colX0 + g.column * colStep;
+            float y = g.y + r * rowStep;
 
             // 선행이 같은 갈래의 바로 위 노드면 연결선
-            if (r > 0 && lastInBranch.TryGetValue((t, b), out SkillId above) && System.Array.IndexOf(node.requires, above) >= 0)
+            if (r > 0 && lastInGroup.TryGetValue(g, out SkillId above) && System.Array.IndexOf(node.requires, above) >= 0)
             {
                 Image link = UIKit.Image(parent, null, new Color(accent.r, accent.g, accent.b, 0.35f));
                 UIKit.Place(link.rectTransform, x + 30f, y - rowStep * 0.5f, 2f, rowStep - boxH);
             }
-            lastInBranch[(t, b)] = node.id;
+            lastInGroup[g] = node.id;
 
             var view = new NodeView { Node = node };
             view.Box = UIKit.Image(parent, boxSprite, Color.white);
@@ -532,6 +591,7 @@ public class SkillTreeMenu : MonoBehaviour
 
         noVideoText = UIKit.Text(root, "미리보기 영상 준비 중", bodyFont, 24, new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleCenter);
         UIKit.Place(noVideoText.rectTransform, x, 210f + h * 0.5f, w, 40f);
+        BuildArtPanel(root, x, 210f + h * 0.5f, w, h);
 
         float textY = 210f + h + 50f;
         previewName = UIKit.Text(root, "", titleFont, 38, Color.white, TextAnchor.MiddleLeft);
@@ -542,6 +602,7 @@ public class SkillTreeMenu : MonoBehaviour
         UIKit.Place(previewIcon.rectTransform, x, textY, 52f, 52f);
         previewIcon.gameObject.SetActive(false);
         previewDesc = UIKit.Text(root, "", bodyFont, 24, new Color(1f, 1f, 1f, 0.8f), TextAnchor.UpperLeft);
+        previewDesc.supportRichText = true;
         previewDesc.horizontalOverflow = HorizontalWrapMode.Wrap;
         previewDesc.lineSpacing = 1.15f;
         UIKit.Place(previewDesc.rectTransform, x, textY + 137f, w, 190f);

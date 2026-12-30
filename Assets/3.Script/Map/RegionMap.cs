@@ -34,7 +34,7 @@ public class RegionMap
         public float health = 1f, damage = 1f;
         public GearId[] gear = new GearId[0];
         public GearId[] wears; // 입기만 하고 떨어뜨리지는 않는 것
-        public bool scroll; // 처음 베면 기술 비급(강화 하나 고르기)을 줌
+
         public bool boss; // 지역 보스: 마당에 들어서면 결계가 닫히고 시작
     }
 

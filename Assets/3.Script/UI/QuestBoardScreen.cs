@@ -215,7 +215,7 @@ public class QuestBoardScreen : MonoBehaviour
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
         text.lineSpacing = 1.15f;
         Label(t, d.place, font, 20, InkSoft, 30f, 262f, CardW - 60f, 28f, TextAnchor.MiddleLeft);
-        string reward = $"뇌철 {d.iron}" + (d.marks > 0 ? $"  ·  징표 {d.marks}" : "") + (d.points > 0 ? $"  ·  스킬 포인트 {d.points}" : "");
+        string reward = Quests.Reward(d, Quests.Done(d.id));
         Label(t, reward, font, 22, Ink, 30f, 298f, CardW - 60f, 30f, TextAnchor.MiddleLeft);
 
         string foot = state == QuestState.Open ? "맡는다" : state == QuestState.Taken ? d.kind == QuestKind.Gather ? $"{(d.region == 0 ? "모으는 중" : "해낸 횟수")}   {Quests.Count(d.id)} / {d.need}" : "" : state == QuestState.Ready ? "보고하고 보상을 받는다" : "";

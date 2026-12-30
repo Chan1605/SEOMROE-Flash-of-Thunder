@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// 빼앗은 기술의 강화: 구역을 깰 때마다 하나 고름 (ArtPicker). 수치만 오르는 게 아니라 기술의 모양이 바뀜
-//  기술마다 세 가지 × 두 단계. 쓰러지면 든 기술은 잃지만 강화는 남음 → 다시 빼앗으면 강해진 채로 씀
+// 빼앗은 기술의 강화: 화톳불에서 비급으로 원하는 것을 찍음 (Arts). 시련에서는 카드로 고름 (ArtPicker). 수치만 오르는 게 아니라 기술의 모양이 바뀜
+//  기술마다 세 가지 × 두 단계
 //  효과는 PlayerSteal · StealWave가 Level()을 물어봐서 냄
 public enum ArtUpgrade { Split, Return, Great, Chain, Trail, Quake, Reflect, Rampart, Drain,
     Volley, Skewer, Blasting, Hops, Echo, Siphon, Branch, Twice, Tempest } // 저장 순서: 뒤에만 추가
@@ -106,6 +106,17 @@ public static class ArtUpgrades
         Changed?.Invoke();
     }
 
+    public static bool InTrial => beforeTrial != null;
+    public static int Sum
+    {
+        get
+        {
+            int sum = 0;
+            foreach (int level in levels) sum += level;
+            return sum;
+        }
+    }
+
     public static int Total(StolenArt art)
     {
         int sum = 0;
@@ -140,11 +151,11 @@ public static class ArtUpgrades
         public bool special; // 특상: 처음부터 Ⅱ
     }
 
-    // 지금 든 기술의 강화를 먼저 (한 장은 다른 기술) · 든 기술이 없으면 기술마다 하나씩. 다 자란 것은 빠짐
-    public static List<Choice> Roll(int count, bool special, StolenArt held)
+    // 지금 든 기술의 강화를 먼저 (한 장은 다른 기술) · 든 기술이 없으면 기술마다 하나씩. 다 자란 것과 아직 못 익힌 기술은 빠짐
+    public static List<Choice> Roll(int count, bool special, Predicate<StolenArt> held, Predicate<StolenArt> known)
     {
         var pool = new List<Def>();
-        foreach (Def d in All) if (Level(d.id) < MaxLevel) pool.Add(d);
+        foreach (Def d in All) if (Level(d.id) < MaxLevel && known(d.art)) pool.Add(d);
         Shuffle(pool);
 
         var picks = new List<Def>();
@@ -153,7 +164,7 @@ public static class ArtUpgrades
             foreach (Def d in pool)
                 if (limit > 0 && picks.Count < count && !picks.Contains(d) && match(d)) { picks.Add(d); limit--; }
         }
-        Take(count - 1, d => d.art == held);
+        Take(count - 1, d => held(d.art));
         Take(count, d => !picks.Exists(p => p.art == d.art));
         Take(count, d => true);
         Shuffle(picks);
@@ -162,7 +173,7 @@ public static class ArtUpgrades
         List<Choice> fresh = choices.FindAll(c => c.level < MaxLevel);
         if (special && fresh.Count > 0)
         {
-            Choice best = fresh.Find(c => c.def.art == held) ?? fresh[0];
+            Choice best = fresh.Find(c => held(c.def.art)) ?? fresh[0];
             best.special = true;
             best.level = MaxLevel;
         }

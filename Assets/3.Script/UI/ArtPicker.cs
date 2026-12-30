@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// 기술 강화 고르기 화면: 구역을 깨면 3개 중 1개 (수련장 · 연습장 · 보스 처치 제외). 연습장은 F8
-// [변경] 부적 → 빼앗은 기술의 강화(ArtUpgrades). 든 기술의 강화가 먼저 나오고, 든 기술이 없으면 고른 기술을 바로 쥠
+// 기술 강화 고르기 화면: 시련에서만. 연습장은 F8. 탐색 지역은 비급을 얻어 화톳불에서 직접 고름 (Arts)
+// 익힌 기술의 강화(ArtUpgrades) 가운데 든 기술의 것이 먼저 나오고, 들지 않은 기술의 카드를 고르면 그 기술로 바꿔 듦
 // [변경] 구역 평가(ZoneGrade)를 위에 보여 주고, 잘 싸웠으면 카드가 늘거나 '특상'(처음부터 Ⅱ)이 섞임
 // [변경] 시련은 TrialEvery웨이브마다. 고르기 싫으면 0 = 체력 회복
 // 게임을 멈추고 HUD를 숨김, 1 · 2 · 3 (· 4) 키 또는 클릭
@@ -25,7 +25,6 @@ public class ArtPicker : MonoBehaviour
     static float bossKilledAt = -99f;
 
     List<ArtUpgrades.Choice> choices = new List<ArtUpgrades.Choice>();
-    StolenArt held;
     ZoneGrade.Result? grade;
     PlayerHealth health;
     Canvas canvas;
@@ -56,7 +55,10 @@ public class ArtPicker : MonoBehaviour
     {
         if (FindAnyObjectByType<TrainingMode>() != null || TutorialDirector.Instance != null) return;
         if (Time.unscaledTime - bossKilledAt < 10f) return; // 보스 처치 뒤엔 결과 화면
-        Offer(1.2f);
+        if (arena.Endless) { Offer(1.2f); return; }
+        Arts.AddScrolls(1);
+        PlayerHealth who = FindAnyObjectByType<PlayerHealth>();
+        if (who != null) DamageEvents.RaiseLabel(who.transform.position + Vector3.up * 2.6f, "기술 비급 +1", UIKit.Gold);
     }
 
     // [변경] 시련: 3 · 6 · 9 … 웨이브를 넘길 때마다
@@ -87,8 +89,8 @@ public class ArtPicker : MonoBehaviour
             yield break;
         }
         grade = FindAnyObjectByType<TrainingMode>() == null ? ZoneGrade.Take() : null;
-        held = PlayerSteal.Held;
-        choices = ArtUpgrades.Roll(grade?.Cards ?? 3, grade?.Special ?? false, held);
+        bool any = Arts.Count == 0 || FindAnyObjectByType<TrainingMode>() != null;
+        choices = ArtUpgrades.Roll(grade?.Cards ?? 3, grade?.Special ?? false, PlayerSteal.Holds, a => any || Arts.Learned(a));
         if (choices.Count == 0) // 모두 끝까지 자랐으면 고를 것이 없음 → 회복만
         {
             if (health != null) health.Heal(health.MaxHealth * SkipHeal);
@@ -191,7 +193,7 @@ public class ArtPicker : MonoBehaviour
         Text title = UIKit.Text(root, "STOLEN ARTS", display, 54, UIKit.Gold, TextAnchor.MiddleCenter);
         UIKit.Place(title.rectTransform, 0f, 200f, 1920f, 70f);
         UIKit.Ornament(root, 860f, 248f, 200f, UIKit.Gold);
-        Text sub = UIKit.Text(root, "빼앗은 기술 하나를 키운다  ·  쓰러져 기술을 잃어도 강화는 남는다", body, 24, Muted, TextAnchor.MiddleCenter);
+        Text sub = UIKit.Text(root, "기술 하나를 키운다  ·  시련이 끝날 때까지 이어진다", body, 24, Muted, TextAnchor.MiddleCenter);
         UIKit.Place(sub.rectTransform, 0f, 285f, 1920f, 40f);
 
         int n = choices.Count;
@@ -229,7 +231,7 @@ public class ArtPicker : MonoBehaviour
         ArtUpgrades.Choice choice = choices[index];
         ArtUpgrades.Def def = choice.def;
         int before = ArtUpgrades.Level(def.id);
-        bool mine = def.art == held;
+        bool mine = PlayerSteal.Holds(def.art);
 
         Image bg = UIKit.Image(root, UIKit.RoundRect(64, 64, 14f, 0f), Panel);
         UIKit.Place(bg.rectTransform, x, CardY, CardW, CardH);
@@ -248,7 +250,7 @@ public class ArtPicker : MonoBehaviour
         Text key = UIKit.Text(card, (index + 1).ToString(), body, 22, Muted, TextAnchor.MiddleLeft);
         UIKit.Place(key.rectTransform, 22f, 30f, 40f, 30f);
 
-        Text slot = UIKit.Text(card, PlayerSteal.Name(def.art), body, 20, mine ? UIKit.Gold : Muted, TextAnchor.MiddleCenter);
+        Text slot = UIKit.Text(card, PlayerSteal.Name(def.art), body, 20, mine ? UIKit.Gold : Swap, TextAnchor.MiddleCenter);
         UIKit.Place(slot.rectTransform, 0f, 48f, CardW, 30f);
 
         if (choice.special)
@@ -273,8 +275,8 @@ public class ArtPicker : MonoBehaviour
         string foot; Color footColor;
         if (before > 0) { foot = $"강화  {Charms.Roman(before)} → {Charms.Roman(choice.level)}"; footColor = Up; }
         else if (mine) { foot = "지금 든 기술에 더함"; footColor = Up; }
-        else if (held == StolenArt.None) { foot = "이 기술도 함께 얻음"; footColor = UIKit.Gold; }
-        else { foot = $"{PlayerSteal.Name(def.art)} 기술을 빼앗으면 쓸 수 있음"; footColor = Swap; }
+        else { foot = ""; footColor = Muted; }
+        if (!mine) { foot = "E의 기술을 이 기술로 바꿔 듦"; footColor = Swap; }
         Text footText = UIKit.Text(card, foot, body, 19, footColor, TextAnchor.MiddleCenter);
         UIKit.Place(footText.rectTransform, 0f, 472f, CardW, 30f);
     }

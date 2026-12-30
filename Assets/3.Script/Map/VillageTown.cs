@@ -228,7 +228,7 @@ public class VillageTown : MonoBehaviour
     {
         if (d.id == QuestId.RescueSmith && apprentice == null) apprentice = Settle(Apprentice(apprenticeSpot.position, apprenticeSpot.eulerAngles.y, transform));
         if (d.id == QuestId.RescueHerbalist && herbalist == null) herbalist = Settle(Herbalist(herbalistSpot.position, herbalistSpot.eulerAngles.y, transform));
-        string reward = $"뇌철 +{d.iron}" + (d.marks > 0 ? $"  ·  징표 +{d.marks}" : "") + (d.points > 0 ? $"  ·  스킬 포인트 +{d.points}" : "");
+        string reward = Quests.Reward(d, Quests.Done(d.id) - 1, "+");
         Show(reward, d.unlocks != null && Quests.Done(d.id) == 1 ? d.unlocks : $"{d.title}  ·  보고를 마쳤다", Good, 4.5f);
         SaveGame.Save();
     }

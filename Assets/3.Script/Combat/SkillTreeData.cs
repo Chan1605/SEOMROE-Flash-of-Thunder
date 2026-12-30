@@ -14,14 +14,12 @@ public class SkillTreeData : ScriptableObject
         public string displayName;
         [TextArea(2, 4)] public string description;
         public int cost = 1;
-        public int tab;              // 0 기술 · 1 수련(패시브) · 2 궁극기
+        public int tab;              // 0 기술 · 1 수련(패시브) · 2 궁극기. 화면에서는 0 · 2가 번개 탭에 같이 놓임 (SkillTreeMenu.Groups)
         public int branch;           // 기술: 0 일섬 · 1 검술 · 2 방어 / 수련: 0 체력 · 1 뇌기 / 궁극기: 0
         public SkillId[] requires = Array.Empty<SkillId>();
         public VideoClip preview;
     }
 
-    public static readonly string[] TabNames = { "기술", "수련", "궁극기" }; // 궁극기 탭
-    public static readonly string[][] BranchNames = { new[] { "일섬", "검술", "방어" }, new[] { "체력", "뇌기" }, new[] { "궁극기 (V)" } };
 
     public int startPoints = 1;
     public int pointsPerLevel = 1;

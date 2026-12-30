@@ -264,10 +264,10 @@ public class RegionDirector : MonoBehaviour
             int n = 0;
             foreach (GearId id in band.data.gear)
                 if (!Gear.Owns(id)) GearDrop.Spawn(id, at, BossDuel.GroundAt(OnPath(at + side * (n++ == 0 ? 0.9f : -0.9f), at), at.y), player);
-            bool scroll = band.data.scroll && Progress.Kills(land.Index)[band.index] == 1;
-            if (scroll) ArtPicker.Offer(1.6f);
+            int scrolls = Progress.Kills(land.Index)[band.index] == 1 ? Arts.ScrollsFrom(land, band.data) : 0;
+            Arts.AddScrolls(scrolls);
             if (band.data.boss) StartCoroutine(Cleared());
-            else Show($"{Quests.With(band.data.leader, "을", "를")} 베었다", n > 0 ? "지니고 있던 장비를 떨어뜨렸다" : scroll ? "품에서 기술 비급이 나왔다" : "뇌철과 징표를 남겼다", Good, 3.5f);
+            else Show($"{Quests.With(band.data.leader, "을", "를")} 베었다", scrolls > 0 ? $"기술 비급 +{scrolls}  ·  화톳불에서 기술을 키울 수 있다" : n > 0 ? "지니고 있던 장비를 떨어뜨렸다" : "뇌철과 징표를 남겼다", Good, 3.5f);
             StartCoroutine(SaveSoon());
         };
     }
@@ -406,7 +406,8 @@ public class RegionDirector : MonoBehaviour
         (int secret, int secrets) = CountSpots(true);
         RegionMap.Link road = System.Array.Find(land.links, l => l.afterBoss && RegionMap.Of(l.scene) != null);
         bool first = road != null && Progress.Kills(land.Index)[land.BossGroup] == 1;
-        Show(land.cleared, altar != null ? altar.Epilogue : first ? $"{road.text} 가는 문이 열렸다  ·  마을 남쪽 문에서도 바로 갈 수 있다" : $"찾은 곳 {spots}/{all}  ·  숨은 곳 {secret}/{secrets}  ·  상자 {OpenedChests}/{chests.Length}", Good, 7f);
+        int scrolls = Progress.Kills(land.Index)[land.BossGroup] == 1 ? Arts.ScrollsFrom(land, land.groups[land.BossGroup]) : 0;
+        Show(land.cleared, altar != null ? altar.Epilogue : (scrolls > 0 ? $"기술 비급 +{scrolls}  ·  " : "") + (first ? $"{road.text} 가는 문이 열렸다  ·  마을 남쪽 문에서도 바로 갈 수 있다" : $"찾은 곳 {spots}/{all}  ·  숨은 곳 {secret}/{secrets}  ·  상자 {OpenedChests}/{chests.Length}"), Good, 7f);
     }
 
     // 떨어진 것을 줍고 숨 돌릴 틈을 두고 저장
@@ -535,8 +536,8 @@ public class RegionDirector : MonoBehaviour
         if (id != GearId.None && !Gear.Owns(id)) GearDrop.Spawn(id, chest.Mouth - Vector3.up, BossDuel.GroundAt(front, front.y), player);
         else if (data.scroll)
         {
-            Show("기술 비급", "빼앗은 기술 하나를 더 깊이 익힌다", Good, 2f);
-            ArtPicker.Offer(1.1f);
+            Arts.AddScrolls(1);
+            Show("기술 비급 +1", "화톳불에서 원하는 기술을 키울 수 있다" + (data.marks > 0 ? $"  ·  징표 {data.marks}" : ""), Good, 3f);
         }
         else if (data.marks > 0) Show("강적의 징표", $"뇌철 {data.iron}  ·  징표 {data.marks}", Good, 3f);
         else

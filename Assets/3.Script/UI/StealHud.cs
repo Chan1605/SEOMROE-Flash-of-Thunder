@@ -5,11 +5,12 @@ using UnityEngine.UI;
 // 기술 강탈 화면: 빼앗은 기술 아이콘 하나(E) + 빼앗을 수 있는 적 머리 위 표시. PlayerSteal이 같이 붙임
 //  도둑까마귀(Gear)를 들면 E 왼쪽에 두 번째 칸(T)
 //  처형할 수 있게 되면 표시가 금빛으로 커짐
-//  본편 안내 문구는 처음 두 번만: 빼앗을 적을 처음 만났을 때 · 처음 빼앗았을 때
+//  본편은 아직 익히지 못한 기술의 적에게만 표시가 뜨고, 이미 익힌 것은 처형할 수 있을 때만
+//  본편 안내 문구: 빼앗을 적을 처음 만났을 때 · 기술을 새로 익힐 때마다
 public class StealHud : MonoBehaviour
 {
     const float PipW = 22f, SlotSize = 92f, SlotX = 1540f, SlotX2 = 1428f, SlotY = 970f, MarkSize = 34f, MarkRange = 26f;
-    const string MetKey = "Steal.HintMet", TookKey = "Steal.HintTook";
+    const string MetKey = "Steal.HintMet";
     static readonly Color ArtColor = new Color(1f, 0.45f, 0.32f);
     static readonly Color Good = new Color(1f, 0.86f, 0.4f);
 
@@ -26,7 +27,7 @@ public class StealHud : MonoBehaviour
     readonly SlotView[] views = new SlotView[PlayerSteal.MaxSlots];
     Text hint;
     float hintUntil;
-    bool hints, met, took;
+    bool hints, met;
     readonly List<Image> marks = new List<Image>();
     Camera cam;
 
@@ -34,16 +35,16 @@ public class StealHud : MonoBehaviour
     {
         steal = GetComponent<PlayerSteal>();
         steal.Stolen += OnStolen;
-        hints = PlayerSteal.TryGetCarried(out _); // 연습장은 도전 문구가 따로 있음
+        steal.Learnt += OnLearnt;
+        hints = steal.Carried; // 연습장은 도전 문구가 따로 있음
         met = PlayerPrefs.GetInt(MetKey, 0) == 1;
-        took = PlayerPrefs.GetInt(TookKey, 0) == 1;
         SettingsMenu settings = FindAnyObjectByType<SettingsMenu>(FindObjectsInactive.Include);
         Build(settings != null ? settings.BodyFont : null);
     }
 
     void OnDestroy()
     {
-        if (steal != null) steal.Stolen -= OnStolen;
+        if (steal != null) { steal.Stolen -= OnStolen; steal.Learnt -= OnLearnt; }
         if (canvas != null) Destroy(canvas.gameObject);
     }
 
@@ -51,13 +52,16 @@ public class StealHud : MonoBehaviour
     {
         for (int i = 0; i < views.Length; i++)
             if (views[i] != null && steal.ArtIn(i) == art) views[i].punch = 1f;
-        if (hints && !took) Hint(ref took, TookKey, "E로 빼앗은 기술을 쓴다  ·  쓰러지면 잃는다");
     }
 
-    void Hint(ref bool done, string key, string text)
+    void OnLearnt(StolenArt art)
     {
-        done = true;
-        PlayerPrefs.SetInt(key, 1);
+        string key = steal.ArtIn(0) == art ? "E" : "T";
+        Hint($"{Quests.With(PlayerSteal.Name(art), "을", "를")} 익혔다  ·  {key}로 쓰고, 화톳불에서 바꿔 끼운다");
+    }
+
+    void Hint(string text)
+    {
         hint.text = text;
         hintUntil = Time.unscaledTime + 6f;
     }
@@ -156,6 +160,7 @@ public class StealHud : MonoBehaviour
             foreach (EnemySwordsman e in EnemySwordsman.Alive)
             {
                 if (e == null || !e.CanBeTargeted || e.Art == StolenArt.None) continue;
+                if (hints && !e.IsExecutable && Arts.Learned(e.Art)) continue;
                 if ((e.transform.position - transform.position).sqrMagnitude > MarkRange * MarkRange) continue;
                 Vector3 view = cam.WorldToViewportPoint(e.transform.position + Vector3.up * 2.55f);
                 if (view.z <= 0f) continue;
@@ -168,7 +173,12 @@ public class StealHud : MonoBehaviour
                 UIKit.Place(mark.rectTransform, view.x * parent.rect.width - size * 0.5f, (1f - view.y) * parent.rect.height, size, size);
             }
         }
-        if (used > 0 && hints && !met) Hint(ref met, MetKey, "표식이 뜬 적을 처형(F)하면 그 기술을 빼앗는다");
+        if (used > 0 && hints && !met)
+        {
+            met = true;
+            PlayerPrefs.SetInt(MetKey, 1);
+            Hint("표식이 뜬 적을 처형(F)하면 그 기술을 빼앗아 익힌다");
+        }
         for (int i = used; i < marks.Count; i++) marks[i].gameObject.SetActive(false);
     }
 }
@@ -193,6 +203,14 @@ public static class StealIcons
         Sprite s = upgrades[(int)id];
         return s != null ? s : upgrades[(int)id] = Draw((x, y) => UpgradeShape(id, x, y));
     }
+
+    // 화톳불 화면의 큰 그림
+    static readonly System.Collections.Generic.Dictionary<int, Sprite> large = new System.Collections.Generic.Dictionary<int, Sprite>();
+    public static Sprite Large(StolenArt art) => Large(-(int)art, art == StolenArt.Charge ? ChargeShape : art == StolenArt.Guard ? GuardShape : art == StolenArt.Arrow ? DartShape
+        : art == StolenArt.Blink ? BlinkShape : art == StolenArt.Storm ? StormShape : (System.Func<float, float, float>)WaveShape);
+    public static Sprite Large(ArtUpgrade id) => Large((int)id, (x, y) => UpgradeShape(id, x, y));
+    static Sprite Large(int key, System.Func<float, float, float> shape) =>
+        large.TryGetValue(key, out Sprite s) && s != null ? s : large[key] = Draw(shape, 256);
 
     static float UpgradeShape(ArtUpgrade id, float x, float y)
     {
@@ -317,7 +335,7 @@ public static class StealIcons
         return Mathf.Max(rim, bar) - Mathf.Max(0f, -0.82f - y) * 4f; // 방패 끝 아래로 번진 선이 남지 않게
     }
 
-    static Sprite Draw(System.Func<float, float, float> shape)
+    static Sprite Draw(System.Func<float, float, float> shape, int Size = StealIcons.Size)
     {
         var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         for (int y = 0; y < Size; y++)

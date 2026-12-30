@@ -6,13 +6,14 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // 기술 강탈: 본편(InGame · Dungeon) 플레이어에 실행 중 자동으로 붙음. 연습장은 StealArena가 도전 중에만 켬
-//  처형(F)한 적의 기술을 빼앗아 E로 씀. 한 번에 하나만 → 다른 적을 처형하면 바뀜, 쓰러지면 잃음
+//  처형(F)한 적의 기술을 빼앗아 E로 씀. 본편은 한 번 빼앗으면 영구히 익히고, 무엇을 끼울지는 화톳불에서 고름 (Arts)
+//  연습장 도전은 예전대로: 한 번에 하나만 → 다른 적을 처형하면 바뀜, 쓰러지면 잃음
 //  돌진 베기: 앞의 무리를 꿰뚫으며 날려 버리고 끝에서 내려찍음 (돌격병과 같은 내려베기 동작)
 //  검기: 넓은 검은 불꽃 참격이 무리를 뚫고 지나감 (StealWave)
 //  이펙트는 StealFx (검은 몸 + 붉게 타들어 가는 가장자리). R 각성의 푸른 · 금빛 검기와 색으로 구분
-//  강화(ArtUpgrades): 구역을 깰 때마다 하나씩 골라 기술의 모양이 바뀜. 많이 자란 기술일수록 앞날이 금빛으로 달아오름
+//  강화(ArtUpgrades): 비급으로 키우면 기술의 모양이 바뀜. 많이 자란 기술일수록 앞날이 금빛으로 달아오름
 //  철벽: 잠깐 버티며 맞는 공격을 피해 없이 받아 내고, 받아 낸 만큼 크게 터뜨림 (4번 받으면 바로 · E를 다시 누르면 일찍)
-//  도둑까마귀(Gear)를 들면 두 칸: E · T. 다 차 있으면 먼저 빼앗은 것이 바뀜
+//  도둑까마귀(Gear)를 들면 두 칸: E · T
 //  누구든 처형하면 바로 다시 쓸 수 있음 → 기술로 쓸고, 처형으로 되살려 또 쓸어 냄 (연습장 도전은 재사용이 짧고 적을 벨 때마다 더 빨라짐)
 //  쫓는 화살 · 그림자 베기 · 낙뢰 부름은 PlayerSteal.Arts
 public partial class PlayerSteal : MonoBehaviour
@@ -89,7 +90,8 @@ public partial class PlayerSteal : MonoBehaviour
     static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName, TempleMap.SceneName, AltarMap.SceneName };
     static PlayerSteal current;
     static int keyHeldFrame = -9;
-    bool carried; // 본편: 씬 이동 · 저장에 이어짐 (RunState)
+    bool carried;      // 본편: 익힌 기술(Arts)을 끼우고 씀
+    bool trialSwapped; // 시련에서 다른 기술의 카드를 골라 바꿔 듦 → 시련이 끝나면 원래대로
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -108,28 +110,52 @@ public partial class PlayerSteal : MonoBehaviour
         if (found == null || found.GetComponent<PlayerSteal>() != null) return;
         var steal = found.gameObject.AddComponent<PlayerSteal>();
         steal.carried = true;
-        steal.Art = RunState.Stolen;
+        steal.Sync();
     }
 
-    // 본편에서 지금 들고 있는 기술 (RunState가 떠나기 직전 · 저장할 때 읽음). 마을처럼 이 컴포넌트가 없는 곳이면 false
-    public static bool TryGetCarried(out StolenArt art)
+    // 화톳불에서 끼운 대로 칸을 맞춤
+    void Sync()
     {
-        art = current != null && current.carried ? current.Art : StolenArt.None;
-        return current != null && current.carried;
+        if (!carried || trialSwapped) return;
+        Fit(slots[0], Arts.First);
+        Fit(slots[1], SlotCount > 1 ? Arts.Second : StolenArt.None);
     }
+
+    void Fit(Slot slot, StolenArt art)
+    {
+        if (slot.art == art) return;
+        if (IsActive && cur == slot) End(true);
+        slot.art = art;
+        slot.readyAt = 0f;
+        chainLeft = 0;
+    }
+
+    void OnUpgradesChanged()
+    {
+        if (!trialSwapped || ArtUpgrades.InTrial) return;
+        trialSwapped = false;
+        Sync();
+    }
+
+    public bool Carried => carried;
+    public static bool Holds(StolenArt art) => current != null && art != StolenArt.None && (current.Art == art || current.SlotCount > 1 && current.slots[1].art == art);
+    public static bool TwoSlots => Gear.Has(GearEffect.TwoArts);
 
     // 화톳불 · 뇌문처럼 E를 쓰는 것 가까이에서 매 프레임 호출 → 그동안 기술은 나가지 않음
     public static void HoldKey() => keyHeldFrame = Time.frameCount;
     public static bool HasArt => current != null && current.enabled && current.Art != StolenArt.None;
-    public static StolenArt Held => current != null ? current.Art : StolenArt.None;
 
-    // 강화를 고른 직후 (ArtPicker): 바로 써 볼 수 있게 되살리고, 든 기술이 없으면 그 기술을 쥐여 줌
+    // 강화 카드를 고른 직후 (ArtPicker): 바로 써 볼 수 있게 되살리고, 들지 않은 기술이면 E로 바꿔 듦
     public static void Grown(StolenArt art)
     {
         if (current == null || !current.enabled) return;
-        current.slots[0].readyAt = 0f;
-        if (current.Art == StolenArt.None) current.Art = art;
-        if (current.Art != art) return;
+        if (!Holds(art))
+        {
+            current.trialSwapped = current.carried;
+            current.chainLeft = 0;
+            current.Art = art;
+        }
+        foreach (Slot s in current.slots) if (s.art == art) s.readyAt = 0f;
         current.look = StealFx.Heated(ArtUpgrades.Heat(art));
         StealFx.Shock(current.transform.position, 3f, 0.8f, current.look);
         current.Stolen?.Invoke(art); // 화면의 기술 칸이 한 번 튐
@@ -150,6 +176,7 @@ public partial class PlayerSteal : MonoBehaviour
 
     public static string Name(StolenArt art) => art == StolenArt.Charge ? "돌진 베기" : art == StolenArt.Wave ? "검기" : art == StolenArt.Guard ? "철벽"
         : art == StolenArt.Arrow ? "쫓는 화살" : art == StolenArt.Blink ? "그림자 베기" : art == StolenArt.Storm ? "낙뢰 부름" : art == StolenArt.Thunder ? "뇌광 연참" : "";
+    public static float StoryCooldown(StolenArt art) => BaseCooldown(art) * CarriedCooldown * Gear.ArtCooldown; // 화톳불 화면
     static float BaseCooldown(StolenArt art) => art == StolenArt.Charge ? RushCooldown : art == StolenArt.Wave ? WaveCooldown : art == StolenArt.Guard ? GuardCooldown
         : art == StolenArt.Arrow ? VolleyCooldown : art == StolenArt.Blink ? BlinkCooldown : art == StolenArt.Thunder ? ThunderCooldown : StormCooldown;
 
@@ -182,6 +209,9 @@ public partial class PlayerSteal : MonoBehaviour
         execution.Executed += OnExecuted;
         EnemySwordsman.AnyKilled += OnKilled;
         Gear.Changed += OnGearChanged;
+        Arts.Changed += Sync;
+        ArtUpgrades.Changed += OnUpgradesChanged;
+        Sync();
     }
 
     void OnDisable()
@@ -192,6 +222,9 @@ public partial class PlayerSteal : MonoBehaviour
         execution.Executed -= OnExecuted;
         EnemySwordsman.AnyKilled -= OnKilled;
         Gear.Changed -= OnGearChanged;
+        Arts.Changed -= Sync;
+        ArtUpgrades.Changed -= OnUpgradesChanged;
+        trialSwapped = false;
         if (IsActive) End(true);
         Drop();
     }
@@ -199,6 +232,12 @@ public partial class PlayerSteal : MonoBehaviour
     // 두 칸짜리 검을 내려놓으면 둘째 칸의 기술은 잃음 (첫 칸이 비어 있으면 그리로 옮김)
     void OnGearChanged()
     {
+        if (carried)
+        {
+            Sync();
+            if (trialSwapped && SlotCount == 1) Fit(slots[1], StolenArt.None);
+            return;
+        }
         if (SlotCount > 1 || slots[1].art == StolenArt.None) return;
         if (IsActive) End(true);
         if (slots[0].art == StolenArt.None) (slots[0], slots[1]) = (slots[1], slots[0]);
@@ -226,14 +265,43 @@ public partial class PlayerSteal : MonoBehaviour
 
     void OnDied(PlayerHealth who)
     {
-        if (who == health) Drop(); // 쓰러지면 잃음
+        if (who != health) return;
+        if (!carried) Drop(); // 연습장 도전: 쓰러지면 잃음
+        else foreach (Slot s in slots) s.readyAt = 0f;
     }
 
     // ===== 빼앗기 =====
     void OnExecuted(EnemySwordsman victim)
     {
         foreach (Slot s in slots) s.readyAt = 0f; // 기술이 없는 적이라도 처형하면 바로 다시 쓸 수 있음
-        if (victim != null && victim.Art != StolenArt.None) Take(victim.Art, victim.transform.position);
+        if (victim == null || victim.Art == StolenArt.None) return;
+        if (!carried) Take(victim.Art, victim.transform.position);
+        else if (Arts.Learned(victim.Art)) Draw(victim.transform.position, slots[0].art);
+        else Learn(victim.Art, victim.transform.position);
+    }
+
+    // 본편에서 처음 빼앗은 기술: 익히고 바로 끼움
+    void Learn(StolenArt art, Vector3 source)
+    {
+        trialSwapped = false;
+        Arts.Learn(art, SlotCount > 1); // Sync가 칸을 맞춤
+        Steals++;
+        Draw(source, art);
+        StealFx.Shock(transform.position, 3.4f, 0.9f, look);
+        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.5f, Name(art) + " 강탈", ArtColor);
+        Learnt?.Invoke(art);
+    }
+    public event Action<StolenArt> Learnt; // 처음 익힘 (화면 안내)
+
+    // 쓰러진 적에게서 검붉은 번개가 내 칼로 옮겨 붙음. 이미 익힌 기술이면 이것만 (기술 칸이 되살아남)
+    void Draw(Vector3 source, StolenArt art)
+    {
+        look = StealFx.Heated(ArtUpgrades.Heat(art));
+        Vector3 chest = transform.position + Vector3.up * 1.2f;
+        StealFx.Bolt(source + Vector3.up * 0.4f, chest, 0.4f, 3, 0.34f, look);
+        StealFx.Bolt(chest + Vector3.up * 12f, transform.position, 0.5f, 2, 0.3f, look);
+        if (afterimage != null) afterimage.Spawn(GhostColor);
+        Stolen?.Invoke(art);
     }
 
     void Take(StolenArt art, Vector3 source)
@@ -243,15 +311,9 @@ public partial class PlayerSteal : MonoBehaviour
         slot.readyAt = 0f;
         slot.takenAt = Time.time;
         chainLeft = 0;
-        look = StealFx.Heated(ArtUpgrades.Heat(art));
         Steals++;
-        // 쓰러진 적에게서 검붉은 번개가 내 칼로 옮겨 붙음
-        Vector3 chest = transform.position + Vector3.up * 1.2f;
-        StealFx.Bolt(source + Vector3.up * 0.4f, chest, 0.4f, 3, 0.34f, look);
-        StealFx.Bolt(chest + Vector3.up * 12f, transform.position, 0.5f, 2, 0.3f, look);
-        if (afterimage != null) afterimage.Spawn(GhostColor);
+        Draw(source, art);
         DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.5f, Name(art) + " 강탈", ArtColor);
-        Stolen?.Invoke(art);
     }
 
     // 이미 가진 기술이면 그 칸 → 빈 칸 → 먼저 빼앗은 칸

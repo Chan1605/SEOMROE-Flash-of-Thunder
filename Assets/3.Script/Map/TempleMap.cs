@@ -60,7 +60,7 @@ public static class TempleMap
         new Group { trail = 12, along = 0.5f, kinds = "gcm" },
         new Group { spot = Nameless, offset = new Vector2(2f, 1f), kinds = "n", leader = "이름 지우는 야월", leaderKind = 'n', health = 7f, damage = 1.4f,
             gear = new[] { GearId.ShadeRobe } },
-        new Group { spot = Bell, offset = new Vector2(1f, 1f), kinds = "ss", leader = "종지기 범골", leaderKind = 'g', health = 6.5f, damage = 1.5f, scroll = true },
+        new Group { spot = Bell, offset = new Vector2(1f, 1f), kinds = "ss", leader = "종지기 범골", leaderKind = 'g', health = 6.5f, damage = 1.5f },
         new Group { spot = Yard, offset = new Vector2(0f, 6f), kinds = "", leader = "등지기 무명", leaderKind = 'b',
             gear = new[] { GearId.LampBlade }, boss = true },
     };

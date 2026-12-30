@@ -20,6 +20,7 @@ public static class Quests
         public string tag;         // 채집 의뢰의 이름표
         public int need = 1;
         public int iron, marks, points;
+        public int scrolls;        // 기술 비급: 처음 보고할 때만
         public string unlocks;     // 보고했을 때 덧붙이는 말
         public QuestId? after;     // 이 의뢰를 끝내야 붙음
     }
@@ -36,7 +37,7 @@ public static class Quests
             place = "무너진 절터", text = "뇌철을 캐러 간 제자가 돌아오지 않는다. 그 아이의 손 없이는 명검을 깨울 수 없다.", iron = 6, marks = 1,
             unlocks = "대장간에서 각성을 할 수 있다" },
         new Def { id = QuestId.RescueHerbalist, kind = QuestKind.Rescue, title = "돌아오지 않는 약초꾼", client = "마을 사람들", spot = ForestMap.Lanterns, group = 7,
-            place = "돌등 오솔길", text = "석등이 꺼진 뒤로 약초꾼의 소식이 끊겼다. 칼 찬 무리가 오솔길에 진을 쳤다.", iron = 6, points = 1,
+            place = "돌등 오솔길", text = "석등이 꺼진 뒤로 약초꾼의 소식이 끊겼다. 칼 찬 무리가 오솔길에 진을 쳤다.", iron = 6, points = 1, scrolls = 1,
             unlocks = "약초꾼이 새 의뢰를 붙였다" },
         new Def { id = QuestId.Herbs, kind = QuestKind.Gather, tag = "약초 구함", title = "푸른 약초", client = "약초꾼 초희", spot = ForestMap.Pond, need = 5,
             place = "숲 가장자리 곳곳", text = "번개 맞은 땅에서만 푸르게 빛나는 풀이 있다. 다섯 뿌리면 된다. 외진 데일수록 많다.", iron = 12,
@@ -112,12 +113,23 @@ public static class Quests
         Progress.Touch();
     }
 
+    // 이번 보고로 받을 비급: 정해 둔 것은 처음만, 되돌아온 강적은 벨 때마다 하나 (처음 벨 때는 그 자리에서 나옴). done = 지금까지 보고한 횟수
+    public static int Scrolls(Def d, int done) => done == 0 ? d.scrolls : d.kind == QuestKind.Wanted ? 1 : 0;
+
+    public static string Reward(Def d, int done, string sign = "")
+    {
+        int scrolls = Scrolls(d, done);
+        return $"뇌철 {sign}{d.iron}" + (d.marks > 0 ? $"  ·  징표 {sign}{d.marks}" : "") + (scrolls > 0 ? $"  ·  비급 {sign}{scrolls}" : "")
+            + (d.points > 0 ? $"  ·  스킬 포인트 {sign}{d.points}" : "");
+    }
+
     // 보상을 받음. 구출은 한 번뿐이고 나머지는 다시 붙음
     public static void Report(QuestId id)
     {
         if (State(id) != QuestState.Ready) return;
         Def d = Get(id);
         States[(int)id] = (int)(d.kind == QuestKind.Rescue ? QuestState.Closed : QuestState.Open);
+        Arts.AddScrolls(Scrolls(d, Done(id)));
         DoneTimes[(int)id]++;
         if (d.points > 0) SkillTree.AddPoints(d.points);
         Progress.Add(d.iron, d.marks);

@@ -67,7 +67,7 @@ public static class GorgeMap
         new Chest { spot = Stream, offset = new Vector2(8f, -7f), iron = 5 },
         new Chest { spot = Stones, offset = new Vector2(-9f, 6f), iron = 5 },
         new Chest { spot = Pass, offset = new Vector2(9f, -2f), iron = 6 },
-        new Chest { spot = Tree, offset = new Vector2(-4f, 5f), iron = 10, marks = 2 },
+        new Chest { spot = Tree, offset = new Vector2(-4f, 5f), iron = 10, marks = 2, scroll = true },
     };
 
     public static readonly RegionMap Map = new RegionMap

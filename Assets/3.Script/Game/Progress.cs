@@ -30,6 +30,9 @@ public static class Progress
         public bool door;                             // 숲: 지름길
         public string fog = "";                       // 숲: 지도에서 밝힌 곳
         public Area[] areas = new Area[0];            // RegionMap.All 순서에서 숲을 뺀 것
+        public int[] arts = new int[0];               // 익힌 기술 (StolenArt) · 끼운 것 · 남은 비급. Arts가 다룸
+        public int artE, artT, scrolls;
+        public int artsVersion;                       // 0 = 기술을 잃던 때의 저장본 → Arts.Upgrade
     }
 
     public static Data Now { get; private set; } = new Data();
