@@ -266,6 +266,7 @@ public class RegionDirector : MonoBehaviour
                 if (!Gear.Owns(id)) GearDrop.Spawn(id, at, BossDuel.GroundAt(OnPath(at + side * (n++ == 0 ? 0.9f : -0.9f), at), at.y), player);
             int scrolls = Progress.Kills(land.Index)[band.index] == 1 ? Arts.ScrollsFrom(land, band.data) : 0;
             Arts.AddScrolls(scrolls);
+            if (scrolls > 0) Sfx.Play("World/scroll", 0.6f, 1f, 1.1f);
             if (band.data.boss) StartCoroutine(Cleared());
             else Show($"{Quests.With(band.data.leader, "을", "를")} 베었다", scrolls > 0 ? $"기술 비급 +{scrolls}  ·  화톳불에서 기술을 키울 수 있다" : n > 0 ? "지니고 있던 장비를 떨어뜨렸다" : "뇌철과 징표를 남겼다", Good, 3.5f);
             StartCoroutine(SaveSoon());
@@ -325,6 +326,7 @@ public class RegionDirector : MonoBehaviour
         if (spot < 0 || found[spot]) return;
         found[spot] = true;
         RegionMap.Spot s = land.spots[spot];
+        Sfx.Play(s.hidden ? "World/hidden" : "World/place", s.hidden ? 0.6f : 0.45f);
         if (s.hidden) Show(s.name, $"숨은 곳을 찾았다  ·  {s.sub}", Hidden, 4f);
         else Show(s.name, s.sub, Color.white, 3.2f);
     }
@@ -359,6 +361,7 @@ public class RegionDirector : MonoBehaviour
         RegionMap.Spot yard = land.spots[land.bossYard];
         if ((new Vector2(player.position.x, player.position.z) - yard.at).magnitude > yard.radius - 3f) return;
         bossFight = true;
+        Sfx.Play("World/barrier", 0.75f);
         foreach (GameObject b in bossBarriers) b.SetActive(true);
         boss.pack.Asleep = false;
         boss.pack.Engage();
@@ -402,6 +405,7 @@ public class RegionDirector : MonoBehaviour
         bossFight = false;
         OpenLinks();
         foreach (GameObject b in bossBarriers) b.SetActive(false);
+        Sfx.Play("World/cleared", 0.8f);
         (int spots, int all) = CountSpots(false);
         (int secret, int secrets) = CountSpots(true);
         RegionMap.Link road = System.Array.Find(land.links, l => l.afterBoss && RegionMap.Of(l.scene) != null);
@@ -438,6 +442,7 @@ public class RegionDirector : MonoBehaviour
         StealFx.Cut(c.person.transform.position + Vector3.up * 0.8f, player.right, 1.6f);
         yield return c.person.StandUp();
         Quests.Step(c.quest.id);
+        Sfx.Play("Ui/reward", 0.55f);
         Show(c.quest.id == QuestId.RescueSmith ? "제자를 풀어 주었다" : "약초꾼을 풀어 주었다", "먼저 마을로 돌아간다. 의뢰판에 보고하자", Good, 4f);
         // 온 길을 따라 걸어 나가다 사라짐
         var way = new UnityEngine.AI.NavMeshPath();
@@ -477,6 +482,7 @@ public class RegionDirector : MonoBehaviour
     {
         StealFx.Shock(herb.transform.position + Vector3.up * 0.4f, 1.4f, 0.6f, StealFx.Blue);
         herbs.Remove(herb);
+        Sfx.Play("World/herb", 0.6f);
         Destroy(herb);
         Quests.Step(QuestId.Herbs);
         int n = Quests.Count(QuestId.Herbs), need = Quests.Get(QuestId.Herbs).need;
@@ -537,6 +543,7 @@ public class RegionDirector : MonoBehaviour
         else if (data.scroll)
         {
             Arts.AddScrolls(1);
+            Sfx.Play("World/scroll", 0.65f, 1f, 0.5f);
             Show("기술 비급 +1", "화톳불에서 원하는 기술을 키울 수 있다" + (data.marks > 0 ? $"  ·  징표 {data.marks}" : ""), Good, 3f);
         }
         else if (data.marks > 0) Show("강적의 징표", $"뇌철 {data.iron}  ·  징표 {data.marks}", Good, 3f);
@@ -550,6 +557,7 @@ public class RegionDirector : MonoBehaviour
     void OpenDoor()
     {
         doorOpen = true;
+        Sfx.At("World/door", door.transform.position, 0.85f);
         Show("지름길이 열렸다", land.shortcut, Hidden, 3.5f);
         StartCoroutine(SwingDoor());
     }

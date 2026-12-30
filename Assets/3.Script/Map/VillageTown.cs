@@ -172,6 +172,7 @@ public class VillageTown : MonoBehaviour
             if (cam != null) cam.Shake(0.22f, 0.35f);
         }
         else StealFx.Shock(anvil.position + Vector3.up * 0.5f, 2.6f, 0.9f, StealFx.Gold);
+        Sfx.Play("World/forged", 0.7f);
         flare = 1.6f;
         Show(wake ? $"{Quests.With(d.name, "이", "가")} 깨어났다" : $"{Quests.With(d.name, "을", "를")} 벼렸다", wake ? d.awakened : d.honed, d.color, 5f);
         for (float t = 0f; t < 1.5f && !(skip && t > 0.3f); t += Time.deltaTime) yield return null;

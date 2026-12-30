@@ -70,8 +70,7 @@ public class ThunderStone : MonoBehaviour, IDamageable
         StealFx.Shock(transform.position + Vector3.up * 0.4f, Radius, 1f, StealFx.Blue);
         var camera = FindAnyObjectByType<ThirdPersonCamera>();
         if (camera != null) camera.Shake(0.2f, 0.25f);
-        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_01");
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, heart, 0.8f * AudioOptions.SfxVolume);
+        Sfx.At("Boss/boss_thunder_01", heart, 0.5f);
 
         var stats = who.GetComponent<PlayerStats>();
         int foes = 0;

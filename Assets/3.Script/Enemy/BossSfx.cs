@@ -65,6 +65,6 @@ public class BossSfx : MonoBehaviour
     public void PlayAt(Cue cue, Vector3 position, float volume = 1f)
     {
         AudioClip clip = Pick(cue);
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, position, Volumes[(int)cue] * volume * AudioOptions.SfxVolume);
+        Sfx.ClipAt(clip, position, Volumes[(int)cue] * volume * 0.6f);
     }
 }

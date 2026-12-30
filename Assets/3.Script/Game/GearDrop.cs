@@ -37,6 +37,7 @@ public class GearDrop : MonoBehaviour
         drop.transform.position = drop.from;
         drop.Build(def);
         all.Add(drop);
+        Sfx.At("World/gear_drop", landing, 0.7f, 1f, 0.2f);
     }
 
     // 도전이 끝날 때: 이미 쓰러뜨려 떨어진 것은 잃지 않게 바로 챙김
@@ -130,6 +131,7 @@ public class GearDrop : MonoBehaviour
         {
             StealFx.Bolt(transform.position, player.position + Vector3.up * 1.2f, 0.22f, 1, 0.25f, StealFx.Gold);
         }
+        Sfx.Play("World/gear_pick", 0.6f);
         if (Gear.Acquire(id)) Picked?.Invoke(id);
         Destroy(gameObject);
     }

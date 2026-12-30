@@ -476,6 +476,7 @@ public partial class PlayerSteal : MonoBehaviour
         if (afterimage != null) afterimage.Emit(RushTime, GhostColor);
         if (followCamera != null) followCamera.HoldFollow(0.08f);
         StealFx.Path(from + Vector3.up * 1.05f, to + Vector3.up * 1.05f, RushTime, 0.45f, look);
+        Sfx.Play("Steal/rush", 0.7f);
         StealFx.Bolt(from + Vector3.up * 1.1f, to + Vector3.up * 1.1f, 0.3f, 2, 0.3f, look);
     }
 
@@ -513,6 +514,7 @@ public partial class PlayerSteal : MonoBehaviour
         {
             Vector3 ground = StealFx.Ground(Vector3.Lerp(start, end, (s + 0.5f) / steps), out Vector3 normal);
             StealFx.Shock(ground, normal, ArtUpgrades.TrailRadius, 0.9f, color);
+            if (s % 2 == 0) Sfx.At("Steal/smash", ground, 0.35f, 1.2f);
             if (s % 2 == 0) StealFx.Bolt(ground + Vector3.up * 5f + UnityEngine.Random.insideUnitSphere, ground, 0.3f, 1, 0.22f, color);
             int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up * 0.8f, ArtUpgrades.TrailRadius, buffer, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++) Hit(buffer[i], ArtUpgrades.TrailDamage, 10f, Flat(buffer[i].transform.position - ground).normalized, 0f, blasted);
@@ -532,6 +534,7 @@ public partial class PlayerSteal : MonoBehaviour
             for (int i = 0; i < count; i++) Hit(buffer[i], SmashDamage * ArtUpgrades.QuakeDamage, 20f, Flat(buffer[i].transform.position - transform.position).normalized, ArtUpgrades.QuakeLaunch);
             Vector3 ground = StealFx.Ground(center, out Vector3 normal);
             StealFx.Shock(ground, normal, radius + 1f, 1.2f, look);
+            Sfx.Play("Steal/smash", 0.65f + 0.1f * ArtUpgrades.QuakeRadius);
             if (radius > SmashRadius) StealFx.Shock(ground, normal, radius * 0.6f, 1.9f, look); // 지진 베기: 안쪽에 높은 불길을 한 겹 더
             StealFx.Bolt(ground + Vector3.up * 14f, ground, 0.6f, 3, 0.3f, look);
             if (followCamera != null) followCamera.Shake(0.22f + 0.05f * ArtUpgrades.QuakeRadius, 0.25f);
@@ -562,6 +565,7 @@ public partial class PlayerSteal : MonoBehaviour
             Vector3 origin = transform.position + Vector3.up * 1.15f;
             float roll = UnityEngine.Random.Range(12f, 20f) / ArtUpgrades.GreatWidth * (UnityEngine.Random.value < 0.5f ? 1f : -1f); // 칼 궤적과 검기를 같은 기울기로. 넓을수록 덜 기울임 (들린 쪽 끝이 적 머리 위로 지나가지 않게)
             StealFx.Swing(origin, direction, roll, 2.1f, 0.24f, look);
+            Sfx.Play("Steal/wave", 0.8f, 1f / Mathf.Sqrt(ArtUpgrades.GreatWidth)); // 거대 검기는 더 낮게
             int waves = ArtUpgrades.SplitWaves;
             Slot slot = cur; // 돌아올 때쯤 다른 칸을 쓰고 있을 수 있음
             var shared = new HashSet<IDamageable>(); // 갈래끼리는 한 적을 한 번만 벰
@@ -584,6 +588,7 @@ public partial class PlayerSteal : MonoBehaviour
     void OnCaught(Slot slot) // 회귀 검기: 돌아온 검기를 받으면 다음 검기가 빨라짐
     {
         slot.readyAt -= slot.cooldown * ArtUpgrades.ReturnRefund;
+        Sfx.Play("Steal/guard_up", 0.35f, 1.35f);
         if (followCamera != null) followCamera.Shake(0.08f, 0.1f);
     }
 
@@ -596,6 +601,7 @@ public partial class PlayerSteal : MonoBehaviour
         phase = Phase.Brace;
         animator.CrossFadeInFixedTime(BraceHash, 0.05f, 0, 0f);
         dome = StealDome.Create(transform, AbsorbLimit, look);
+        Sfx.Play("Steal/guard_up", 0.6f);
     }
 
     // PlayerHealth가 맞는 순간 물어봄. 버티는 동안은 어느 쪽에서 와도 받아 냄 (보스 잡기는 못 막음)
@@ -606,6 +612,7 @@ public partial class PlayerSteal : MonoBehaviour
         absorbed++;
         Vector3 side = info.Direction.sqrMagnitude > 0.01f ? -Flat(info.Direction).normalized : transform.forward;
         if (dome != null) dome.Absorb(side);
+        Sfx.Play("Steal/guard_hit", 0.7f, 0.94f + 0.05f * absorbed); // 쌓일수록 높아짐
         if (ArtUpgrades.DrainRatio > 0f) health.Heal(health.MaxHealth * ArtUpgrades.DrainRatio);
         if (ArtUpgrades.ReflectDamage > 0f) // 되갚기: 때린 쪽으로 작은 검기
             StealWave.Fire(new StealWave.Shot
@@ -638,6 +645,7 @@ public partial class PlayerSteal : MonoBehaviour
             for (int i = 0; i < count; i++)
                 Hit(buffer[i], BlastDamage + BlastPerHit * absorbed, 15f + 10f * absorbed, Flat(buffer[i].transform.position - center).normalized, absorbed > 0 ? BlastLaunch : 0f);
             if (dome != null) dome.Burst(radius);
+            Sfx.Play("Steal/guard_burst", 0.5f + 0.1f * absorbed);
             StealFx.Shock(center, radius + 0.6f, 0.7f + 0.2f * absorbed, look);
             for (int i = 0; i < absorbed; i++) // 받아 낸 만큼 둘레에 흑뢰
             {

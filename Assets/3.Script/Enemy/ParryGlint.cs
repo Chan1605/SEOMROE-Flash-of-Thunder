@@ -49,7 +49,7 @@ public class ParryGlint : MonoBehaviour
     public void Begin()
     {
         burst = -1f;
-        if (clip != null && follow != null) AudioSource.PlayClipAtPoint(clip, follow.position, 0.9f * AudioOptions.SfxVolume);
+        if (follow != null) Sfx.ClipAt(clip, follow.position, 0.45f);
     }
 
     public void Burst() => burst = 0f;

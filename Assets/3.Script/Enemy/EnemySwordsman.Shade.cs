@@ -40,7 +40,7 @@ public partial class EnemySwordsman
         controller.enabled = false;
         kit.Show(false);
         ShadeFx.Puff(transform.position, 1f);
-        KindSound("Boss/boss_leap_jump", transform.position, 0.4f);
+        KindSound("Foe/vanish", transform.position, 0.5f);
         Log("사라짐");
     }
 
@@ -61,7 +61,7 @@ public partial class EnemySwordsman
             omenShown = true;
             appearAt = BehindTarget();
             ShadeFx.Omen(appearAt, OmenTime);
-            KindSound("Enemy/parry_tell", appearAt, 0.35f);
+            KindSound("Foe/omen", appearAt, 0.65f);
         }
         if (stateTime < goneTime) return;
 

@@ -69,6 +69,7 @@ public class StealDart : MonoBehaviour
             HitPoint = body.ClosestPoint(transform.position), Direction = dir.normalized
         });
         StealFx.Cut(PlayerSteal.Chest(body), transform.forward, 2.2f, look);
+        Sfx.At("Steal/dart_hit", transform.position, 0.55f);
         if (ArtUpgrades.BlastRadius > 0f) Burst(hit, dir);
         pierced.Add(hit);
         if (skewers-- > 0 && (target = Nearest()) != null) { age = Mathf.Min(age, 0.3f); damage *= 0.6f; return; } // 꿰뚫을 때마다 약해짐
@@ -80,6 +81,7 @@ public class StealDart : MonoBehaviour
     {
         float radius = ArtUpgrades.BlastRadius;
         StealFx.Shock(transform.position, radius, 0.7f, look);
+        Sfx.At("Steal/smash", transform.position, 0.35f, 1.25f);
         StealFx.Clash(transform.position, 0.9f, 0.25f, look);
         foreach (EnemySwordsman e in new System.Collections.Generic.List<EnemySwordsman>(EnemySwordsman.Alive))
         {

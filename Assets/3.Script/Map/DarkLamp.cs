@@ -75,8 +75,7 @@ public class DarkLamp : MonoBehaviour, IDamageable
         StealFx.Spray(Flame, Vector3.up, 26, 4.5f, StealFx.Gold, 0.07f, 0.9f);
         if (quiet) return;
         StealFx.Clash(Flame, 1.7f, 0.35f, StealFx.Gold);
-        Sound("Tutorial/tutorial_step", 0.75f);
-        Sound("Boss/boss_thunder_03", 0.3f);
+        Sound("World/lamp_on", 0.75f);
         foreach (EnemySwordsman e in new System.Collections.Generic.List<EnemySwordsman>(EnemySwordsman.Alive))
             if (e != null && Darkness.Gap(e.transform.position, transform.position) <= Reach) e.Dazzle(transform.position, true);
         Lighted?.Invoke(this);
@@ -88,7 +87,7 @@ public class DarkLamp : MonoBehaviour, IDamageable
         thief = by;
         smotherStart = Time.time;
         smotherEnd = Time.time + seconds;
-        Sound("Boss/boss_rain_cast", 0.4f);
+        Sound("Foe/chant", 0.5f);
         if (smoke != null) smoke.Finish();
         smoke = StealFx.Create("LampSmother", Flame, Quaternion.identity, 0f, null, StealFx.Foe);
     }
@@ -99,7 +98,7 @@ public class DarkLamp : MonoBehaviour, IDamageable
         burst = 1f;
         EndSmoke();
         StealFx.Clash(Flame, 1.4f, 0.3f, StealFx.Gold);
-        Sound("Tutorial/tutorial_step", 0.75f);
+        Sound("World/lamp_on", 0.75f);
         Lighted?.Invoke(this);
     }
 
@@ -120,7 +119,7 @@ public class DarkLamp : MonoBehaviour, IDamageable
         EndSmoke();
         StealFx fx = StealFx.Create("LampOut", Flame, Quaternion.identity, 0.6f, null, StealFx.Foe);
         for (int i = 0; i < 16; i++) fx.Smoke(Flame + UnityEngine.Random.insideUnitSphere * 0.25f, UnityEngine.Random.insideUnitSphere * 0.9f + Vector3.up * 0.8f, 0.9f, 1.1f, 0.7f, 0.2f);
-        Sound("Boss/boss_leap_jump", 0.35f);
+        Sound("World/lamp_off", 0.65f);
         Doused?.Invoke(this);
     }
 
@@ -198,11 +197,7 @@ public class DarkLamp : MonoBehaviour, IDamageable
         wisp.transform.localPosition = flameAt + Vector3.up * (1.15f + 0.07f * Mathf.Sin(t * 1.3f + seed));
     }
 
-    void Sound(string clip, float volume)
-    {
-        AudioClip c = Resources.Load<AudioClip>("Audio/" + clip);
-        if (c != null) AudioSource.PlayClipAtPoint(c, Flame, volume * AudioOptions.SfxVolume);
-    }
+    void Sound(string clip, float volume) => Sfx.At(clip, Flame, volume);
 
     void OnDestroy() => EndSmoke();
 }

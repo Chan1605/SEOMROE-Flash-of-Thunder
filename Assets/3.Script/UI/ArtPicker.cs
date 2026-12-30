@@ -152,6 +152,7 @@ public class ArtPicker : MonoBehaviour
         picked = true;
         ArtUpgrades.Set(choices[index].def.id, choices[index].level);
         PlayerSteal.Grown(choices[index].def.art);
+        Sfx.Ui("upgrade", 0.7f);
         StartCoroutine(Close());
     }
 

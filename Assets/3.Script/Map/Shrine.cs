@@ -36,7 +36,9 @@ public class Shrine : MonoBehaviour
     {
         health = FindAnyObjectByType<PlayerHealth>();
         if (health != null) player = health.transform;
+        fire = Sfx.Loop("World/fire_loop", transform, 14f);
     }
+    AudioSource fire; // 장작 타는 소리
 
     void OnDisable()
     {
@@ -51,6 +53,8 @@ public class Shrine : MonoBehaviour
             float n = Mathf.PerlinNoise(t, seed) * 2f - 1f;
             fireLight.intensity = baseIntensity * (1f + n * flickerAmount);
         }
+
+        if (fire != null) fire.volume = 0.36f * AudioOptions.SfxVolume;
 
         SkillTreeMenu menu = SkillTreeMenu.Instance;
         if (player == null || menu == null) return;
@@ -79,6 +83,7 @@ public class Shrine : MonoBehaviour
 
         // 핵심: 휴식 = 체력 회복 → 스킬트리
         if (health != null) health.HealFull();
+        Sfx.Over("World/rest", 0.7f); // 바로 스킬트리가 열려 다른 소리는 멈춤
         Rested?.Invoke(this);
         menu.Open();
         StartCoroutine(SaveWhenClosed()); // [변경] 스킬트리를 닫으면 자동 저장

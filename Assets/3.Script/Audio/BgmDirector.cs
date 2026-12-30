@@ -6,6 +6,8 @@ using UnityEngine.SceneManagement;
 // 연출 소리(엔딩 스팅어 등)가 울릴 때도 Duck(초)로 같은 크기까지 줄임
 // 플레이어가 쓰러져 있는 동안은 배경음을 DeathDuck까지 빠르게 줄임 (사망 소리가 들리게), 부활하면 원래대로
 //   village · village_dawn(흑뢰 토벌 뒤, 없으면 village) · training(수련장 · 연습장) · field(산문 이동 중)
+//   temple(불 꺼진 절을 걸을 때, 없으면 dungeon) · 싸움이 끝나도 FightHold초는 battle을 이어 틂 (무리 사이를 지날 때마다 곡이 바뀌지 않게)
+//   걸을 때 듣는 곡은 싸움이 끝나면 끊긴 자리부터 이어짐
 //   result(결과 화면, 없으면 ending) · battle(구역 전투, 없으면 field) · trial(시련의 터, 없으면 battle) · dungeon · boss · boss_phase2(없으면 boss) · ending(엔딩 크레딧)
 // 타이틀은 TitleScreen이 직접 틀어서 여기서는 끔. 볼륨 = AudioOptions.BgmVolume
 public class BgmDirector : MonoBehaviour
@@ -15,6 +17,7 @@ public class BgmDirector : MonoBehaviour
     const float CheckInterval = 0.5f;
     const float DeathDuck = 0.2f; 
     const float DuckFade = 0.3f;
+    const float FightHold = 5f, FightFade = 0.35f; // 전투 · 보스 곡은 첫 북소리부터 들리게 빨리 켬
 
     static BgmDirector instance;
     static readonly System.Collections.Generic.Dictionary<string, AudioClip> cache = new System.Collections.Generic.Dictionary<string, AudioClip>(); // 없는 곡도 null로 기억
@@ -22,6 +25,9 @@ public class BgmDirector : MonoBehaviour
     AudioSource a, b;      // 번갈아 쓰는 두 소스 (하나는 켜지고 하나는 꺼짐)
     AudioSource current;
     string currentKey;
+    public static string Playing => instance != null ? instance.currentKey : null; // 확인용
+    static float fightUntil;
+    readonly System.Collections.Generic.Dictionary<string, float> left = new System.Collections.Generic.Dictionary<string, float>(); // 곡마다 끊긴 자리
     float checkTimer;
     PlayerHealth downed; // 쓰러진 플레이어 (부활하거나 사라지면 해제)
     static float duckUntil; // 실제 시간 기준
@@ -91,22 +97,27 @@ public class BgmDirector : MonoBehaviour
         bool ducked = (downed != null && downed.IsDead) || Time.unscaledTime < duckUntil;
         float full = AudioOptions.BgmVolume;
         float target = ducked ? full * DeathDuck : full;
-        float step = Time.unscaledDeltaTime / (ducked ? DuckFade : FadeTime);
+        float step = Time.unscaledDeltaTime / (ducked ? DuckFade : IsFight(currentKey) ? FightFade : FadeTime);
         AudioSource other = current == a ? b : a;
         // [변경] 속도 기준에 지금 볼륨도 포함 (예전엔 목표가 작으면 줄어드는 속도도 같이 느려져 메인 볼륨을 내려도 거의 안 줄었음)
         current.volume = Mathf.MoveTowards(current.volume, current.clip != null ? target : 0f, step * Mathf.Max(full, current.volume, 0.01f));
-        other.volume = Mathf.MoveTowards(other.volume, 0f, step);
+        other.volume = Mathf.MoveTowards(other.volume, 0f, Time.unscaledDeltaTime / FadeTime);
         if (other.isPlaying && other.volume <= 0f) other.Stop();
     }
 
+    static bool IsFight(string key) => key == "battle" || key == "boss" || key == "boss_phase2" || key == "trial";
+
     void Switch(string key, AudioClip clip)
     {
+        if (currentKey != null && current.clip != null) left[currentKey] = current.time;
         currentKey = key;
         if (current.clip == clip && current.isPlaying) return;
         current = current == a ? b : a;
         current.clip = clip;
         current.volume = 0f;
-        if (clip != null) current.Play();
+        if (clip == null) return;
+        current.time = !IsFight(key) && left.TryGetValue(key, out float at) && at < clip.length - 1f ? at : 0f;
+        current.Play();
     }
 
     // 핵심: 상황 → 곡 이름 (위에서부터 우선)
@@ -121,10 +132,13 @@ public class BgmDirector : MonoBehaviour
         if (BossFight(out bool phase2)) return phase2 ? "boss_phase2" : "boss";
         if (scene == "Dungeon") return "dungeon";
         if (scene == AltarMap.SceneName && RegionDirector.Instance != null && !Quests.LeaderPresent(RegionDirector.Instance.Land.Index, 0)) return "village_dawn";
-        if ((scene == GorgeMap.SceneName || scene == TempleMap.SceneName || scene == AltarMap.SceneName) && !EnemyPack.InCombat) return "dungeon";
+        if (EnemyPack.InCombat) fightUntil = Time.unscaledTime + FightHold;
+        bool fighting = Time.unscaledTime < fightUntil && RegionDirector.Instance != null;
+        if (!fighting && scene == TempleMap.SceneName) return "temple";
+        if (!fighting && (scene == GorgeMap.SceneName || scene == AltarMap.SceneName)) return "dungeon";
         ZoneArena zone = ZoneArena.Fighting;
         if (zone != null) return zone.Endless ? "trial" : "battle";
-        if (EnemyPack.InCombat) return "battle"; // 탐색 지역의 적 무리
+        if (fighting) return "battle"; // 탐색 지역의 적 무리
         return "field";
     }
 
@@ -157,6 +171,7 @@ public class BgmDirector : MonoBehaviour
             case "result": return "ending";
             case "boss_phase2": return "boss";
             case "trial": return "battle";
+            case "temple": return "dungeon";
             case "battle": return "field";
             default: return null;
         }

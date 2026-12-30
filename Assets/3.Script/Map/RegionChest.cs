@@ -28,6 +28,7 @@ public class RegionChest : MonoBehaviour
     {
         if (Opened) return;
         Opened = true;
+        Sfx.At("World/chest", transform.position, 0.8f);
         StartCoroutine(Swing());
     }
 

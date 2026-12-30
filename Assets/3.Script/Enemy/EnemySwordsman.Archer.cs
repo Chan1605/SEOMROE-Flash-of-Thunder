@@ -22,7 +22,7 @@ public partial class EnemySwordsman
             loosed = false;
             SetState(State.ArcherDraw);
             kit.Raise(data.SkillWindup);
-            KindSound("Boss/boss_dash_tell", transform.position, 0.28f);
+            KindSound("Foe/bow_draw", transform.position, 0.5f);
             return;
         }
         KeepRange(dist, dt);
@@ -68,7 +68,7 @@ public partial class EnemySwordsman
         Vector3 dir = aimPoint - from;
         dir = dir.sqrMagnitude > 0.5f ? dir.normalized : transform.forward;
         kit.Loose();
-        KindSound("Boss/boss_swing_01", transform.position, 0.6f);
+        KindSound("Foe/bow_shot", transform.position, 0.6f);
         FoeArrow.Fire(this, from, dir, ArrowSpeed, new DamageInfo
         {
             Attacker = gameObject,

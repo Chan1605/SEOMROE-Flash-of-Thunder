@@ -134,6 +134,7 @@ public class PlayerSfx : MonoBehaviour
         dodgeSource = CreateSource("Sfx_JustDodge", false);
         if (footstepClips != null && footstepClips.Length > 0 && GetComponent<PlayerFootsteps>() == null)
             gameObject.AddComponent<PlayerFootsteps>().Init(footstepClips, footstepVolume, footstepPitch, footstepFullSpeed);
+        if (GetComponent<PlayerCues>() == null) gameObject.AddComponent<PlayerCues>(); // 맞음 · 구르기 · 강림 · 납도 같은 나머지 소리
         swingSource = CreateSource("Sfx_Swing", false);
         dashSource = CreateSource("Sfx_DashCut", false);
         stanceStartSource = CreateSource("Sfx_StanceStart", false);

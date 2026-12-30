@@ -99,6 +99,7 @@ public partial class EnemySwordsman
     void BreakGuard(Vector3 hitDirection)
     {
         if (swingActive) EndSwing();
+        KindSound("Foe/shatter", transform.position, 0.45f);
         currentAttack = null;
         guardCurrent = 0;
         guardRegenTimer = data.GuardRegenDelay;

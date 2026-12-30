@@ -35,7 +35,7 @@ public partial class EnemySwordsman
                 castDone = false;
                 SetState(State.ShamanCast);
                 kit.Raise(data.SkillWindup);
-                KindSound("Boss/boss_rain_cast", transform.position, 0.5f);
+                KindSound("Foe/chant", transform.position, 0.55f);
                 return;
             }
         }
@@ -86,7 +86,7 @@ public partial class EnemySwordsman
             StealFx.Bolt(StaffTip, e.transform.position + Vector3.up * 1.2f, 0.4f, 2, 0.35f, StealFx.Blue);
         }
         StealFx.Clash(StaffTip, 1.6f, 0.4f, StealFx.Blue);
-        KindSound("Boss/boss_thunder_02", transform.position, 0.4f);
+        KindSound("Boss/boss_thunder_02", transform.position, 0.28f);
     }
 
     IEnumerator CallBolts()
@@ -121,7 +121,7 @@ public partial class EnemySwordsman
             Vector3 away = Flat(e.transform.position - transform.position);
             e.Collapse(away.sqrMagnitude > 0.01f ? away.normalized : -e.transform.forward, VeilCollapse);
         }
-        if (collapse) KindSound("Boss/boss_thunder_03", transform.position, 0.5f);
+        if (collapse) KindSound("Foe/shatter", transform.position, 0.7f);
     }
 
     // 이 적의 옷만 벗겨짐 (패링 · 벼락 · 즉사기)
@@ -152,6 +152,7 @@ public partial class EnemySwordsman
         {
             DropVeil();
             Die();
+        KindSound("Foe/shatter", transform.position, 0.5f);
         }
         return true;
     }

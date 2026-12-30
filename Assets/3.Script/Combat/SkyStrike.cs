@@ -60,9 +60,7 @@ public class SkyStrike : MonoBehaviour
         else if (gold) ThunderBolt3D.StrikeGold(sky, at, 1.5f, 3);
         else ThunderBolt3D.Strike(sky, at, 1.35f, 3);
         StealFx.Shock(at + Vector3.up * 0.3f, radius * 1.15f, 0.7f, black ? StealFx.Foe : gold ? StealFx.Gold : StealFx.Blue);
-        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_01");
-        if (clip == null) clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder");
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.75f * AudioOptions.SfxVolume);
+        Sfx.At("Boss/boss_thunder", at, 0.42f);
 
         var info = new DamageInfo { Attacker = gameObject, Weight = AttackWeight.Heavy, Lightning = true };
         PlayerHealth player = FindAnyObjectByType<PlayerHealth>();

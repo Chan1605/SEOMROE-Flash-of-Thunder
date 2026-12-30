@@ -156,6 +156,7 @@ public partial class EnemySwordsman
         wallBackAt = localTime + (phase2 ? WallDownTime2 : WallDownTime);
         DropWall(true);
         BossSound(BossSfx.Cue.LeapLand);
+        KindSound("Foe/shatter", transform.position, 0.8f);
         DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.9f, "철벽 붕괴!", DamageEvents.BreakColor);
         if (bossCamera != null) bossCamera.Shake(0.25f, 0.3f);
         if (!CanBreakNow()) return; // 도약 · 돌진 중이면 벽만 깨짐

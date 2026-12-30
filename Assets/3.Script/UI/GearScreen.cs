@@ -132,10 +132,12 @@ public class GearScreen : MonoBehaviour
     {
         if (closing || !Gear.Owns(id)) return;
         Gear.Def d = Gear.Get(id);
-        if (Gear.IsWorn(id)) Gear.TakeOff(d.slot);
+        bool off = Gear.IsWorn(id);
+        if (off) Gear.TakeOff(d.slot);
         else Gear.Wear(id);
         Tag(); // 새로 켜진 부위도 비추게
         Refresh();
+        Sfx.Ui("equip", off ? 0.4f : 0.6f, off ? 0.82f : 1f);
     }
 
     const string ResetLabel = "모은 장비 비우기 (시험용)";

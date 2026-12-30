@@ -225,8 +225,7 @@ public class PlayerGear : MonoBehaviour
             StealFx.Shock(at + Vector3.up * 0.5f, radius, 0.6f + 0.08f * count, StealFx.Gold);
             StealFx.Spray(mid, Vector3.up, 10 + 5 * count, 6f, StealFx.Gold, 0.08f, 0.7f);
             Darkness.Flash(at, 0.9f);
-            AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_0" + Random.Range(1, 4));
-            if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.35f * AudioOptions.SfxVolume);
+            Sfx.At("Boss/boss_thunder", at, 0.28f);
             if (followCamera != null) followCamera.Shake(0.05f + 0.02f * count, 0.16f);
             var burnt = new HashSet<EnemySwordsman>();
             Blast(at, radius, Gear.EmberDamage * count, 8f * count, burnt);
@@ -250,8 +249,7 @@ public class PlayerGear : MonoBehaviour
         yield return new WaitForSeconds(Gear.ShadeDelay + wait);
         StealFx.Swing(at + Vector3.up * 1.05f, forward, Random.Range(-18f, 18f), ShadeRadius, 0.32f, Violet);
         StealFx.Swing(at + Vector3.up * 1.05f, -forward, Random.Range(-18f, 18f), ShadeRadius, 0.32f, Violet);
-        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_leap_jump");
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.4f * AudioOptions.SfxVolume);
+        Sfx.At("Steal/blink", at, 0.45f, 0.85f);
         var cut = new HashSet<EnemySwordsman>();
         Blast(at, ShadeRadius, Gear.ShadeDamage, 14f, cut);
         foreach (EnemySwordsman e in cut) if (e != null) StealFx.Cut(e.transform.position + Vector3.up * 1.2f, Vector3.Cross(Vector3.up, e.transform.position - at), 2.4f, Violet);

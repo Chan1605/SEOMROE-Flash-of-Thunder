@@ -60,6 +60,7 @@ public partial class PlayerSteal
             Vector3 from = transform.position + right * side * 1.1f + Vector3.up * (1.9f - 0.45f * side * side) - direction * 0.2f;
             Vector3 dir = (direction + right * side * 0.55f + Vector3.up * 0.28f).normalized;
             StealDart.Fire(gameObject, from, dir, prey.Count > 0 ? prey[shots % prey.Count] : null, DartDamage * power * (stats != null ? stats.AttackPower : 1f), look);
+            Sfx.Play("Steal/dart", 0.5f, 0.95f + 0.03f * shots);
             shots++;
             if (followCamera != null) followCamera.Shake(0.05f, 0.08f);
         }
@@ -97,6 +98,7 @@ public partial class PlayerSteal
         animator.CrossFadeInFixedTime(shots % 2 == 0 ? RushHash : SmashHash, 0.02f, 0, 0f);
         if (afterimage != null) afterimage.Spawn(GhostColor);
         StealFx.Path(from + Vector3.up * 1.05f, to + Vector3.up * 1.05f, HopTime * 0.8f, 0.4f, look);
+        Sfx.Play("Steal/blink", 0.6f, 0.95f + 0.04f * shots);
         struck = false;
     }
 
@@ -145,6 +147,7 @@ public partial class PlayerSteal
         Vector3 chest = e.transform.position + Vector3.up * 1.2f;
         ShadeFx.Puff(e.transform.position - dir * 0.9f, 0.45f);
         StealFx.Cut(chest, Vector3.Cross(Vector3.up, dir) + Vector3.up * 0.5f, 3.6f, color);
+        Sfx.At("Steal/blink", chest, 0.45f, 0.82f);
         Late(e, HopDamage * strength, 10f, dir, false);
     }
 
@@ -186,9 +189,7 @@ public partial class PlayerSteal
         Darkness.Flash(from, 0.8f);
         Darkness.Flash(Vector3.Lerp(from, to, 0.5f), 1f);
         Darkness.Flash(to, 1f);
-        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_dash");
-        if (clip == null) clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_03");
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, from, 0.6f * AudioOptions.SfxVolume);
+        Sfx.Play("Boss/boss_dash", 0.4f);
         hits.Clear();
         struck = false;
     }
@@ -247,6 +248,7 @@ public partial class PlayerSteal
         animator.CrossFadeInFixedTime(BraceHash, 0.05f, 0, 0f);
         StealFx.Bolt(transform.position + Vector3.up * 14f, transform.position + Vector3.up * 2f, 0.4f, 3, 0.35f, look); // 칼로 먼저 끌어내림
         StealFx.Spray(transform.position + Vector3.up * 1.8f, Vector3.up, 20, 5f, look);
+        Sfx.Play("Steal/storm", 0.65f);
     }
 
     void UpdateStorm()
@@ -287,8 +289,7 @@ public partial class PlayerSteal
     {
         SkyStrike.Announce(ground, radius);
         Darkness.Flash(ground);
-        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_0" + Random.Range(1, 4));
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, ground, 0.55f * AudioOptions.SfxVolume);
+        Sfx.At("Boss/boss_thunder", ground, 0.4f);
         if (followCamera != null) followCamera.Shake(0.16f, 0.18f);
     }
 

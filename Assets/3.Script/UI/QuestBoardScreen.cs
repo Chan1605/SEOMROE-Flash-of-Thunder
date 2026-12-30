@@ -108,8 +108,10 @@ public class QuestBoardScreen : MonoBehaviour
         {
             Quests.Report(id);
             reported?.Invoke(d);
+            Sfx.Ui("reward", 0.65f);
         }
         else return;
+        Sfx.Ui("stamp", 0.65f);
         stamped = id;
         stampFrom = Time.unscaledTime;
         Refresh();

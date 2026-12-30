@@ -521,6 +521,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
 
     void Respawn()
     {
+        if (sfx == null) Sfx.At("Foe/fall", transform.position, 0.55f, 1f, 0.35f); // 땅에 닿을 때쯤
         transform.SetPositionAndRotation(homePosition, homeRotation);
         controller.enabled = true;
         health = data.MaxHealth * healthScale;
@@ -552,6 +553,7 @@ public partial class EnemySwordsman : MonoBehaviour, IDamageable, IAttackThreat,
         bool perilous = IsPerilousAttack(currentAttack); // 위험 공격: 패링 불가 · 더 아프고 넘어뜨림
         weapon.BeginSwing(new DamageInfo
         {
+        if (sfx == null) KindSound("Foe/swing", transform.position + Vector3.up, 0.5f); // 일반 적의 칼
             Attacker = gameObject,
             Damage = currentAttack.Damage * DamageMul * (perilous ? data.PerilousDamageScale : 1f),
             PostureDamage = currentAttack.PostureDamage,

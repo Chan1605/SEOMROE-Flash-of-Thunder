@@ -345,6 +345,7 @@ public partial class SkillTreeMenu : MonoBehaviour
         if (!RequirementsMet(selected.Node)) return;
         if (!SkillTree.TryUnlock(selected.Node.id, selected.Node.cost)) return;
         ApplyPassive(selected.Node.id);
+        Sfx.Ui("learn", 0.65f);
         UpdatePreviewText();
         Debug.Log($"[SkillTree] 해금 · {selected.Node.displayName} (남은 포인트 {SkillTree.Points})");
     }

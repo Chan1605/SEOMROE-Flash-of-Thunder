@@ -136,11 +136,13 @@ public partial class SkillTreeMenu
         artPunched = artSelected;
         artPunch = 1f;
         Arts.Equip(slot, artSelected.art); // Changed → Refresh
+        Sfx.Ui("equip", 0.6f);
     }
 
     void UpgradeSelected()
     {
         if (artSelected?.up == null || !Arts.TryUpgrade(artSelected.up)) return;
+        Sfx.Ui("upgrade", 0.7f);
         artPunched = artSelected;
         artPunch = 1f;
         Refresh();

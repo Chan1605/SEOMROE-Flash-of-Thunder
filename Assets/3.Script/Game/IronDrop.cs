@@ -85,6 +85,7 @@ public class IronDrop : MonoBehaviour
         transform.position = Vector3.MoveTowards(transform.position, to, speed * dt);
         if ((transform.position - to).sqrMagnitude > 0.1f) return;
         Progress.Add(mark ? 0 : 1, mark ? 1 : 0);
+        Sfx.Play(mark ? "World/mark" : "World/iron", mark ? 0.55f : 0.35f);
         Destroy(gameObject);
     }
 

@@ -323,7 +323,7 @@ public class CharmEffects : MonoBehaviour
     {
         if (thunderClips == null || thunderClips.Length == 0) return;
         AudioClip clip = thunderClips[Random.Range(0, thunderClips.Length)];
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, position, thunderVolume * scale * AudioOptions.SfxVolume);
+        Sfx.ClipAt(clip, position, thunderVolume * scale * 0.55f);
     }
 
     void Shake(float amount)

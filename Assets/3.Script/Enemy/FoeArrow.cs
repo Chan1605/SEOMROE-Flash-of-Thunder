@@ -111,6 +111,7 @@ public class FoeArrow : MonoBehaviour, IAttackThreat
             {
                 if (traveled < 0.6f) continue; // 쏘자마자 발밑 · 곁의 나무에 걸리지 않게
                 StealFx.Spray(point, h.normal, 12, 5f, returned ? StealFx.Gold : StealFx.Steel);
+                Sfx.At("Foe/arrow_hit", point, 0.5f);
                 Finish();
                 return true;
             }
@@ -122,6 +123,7 @@ public class FoeArrow : MonoBehaviour, IAttackThreat
                 if (returned) return false; // 맞는 순간 간파로 되돌아감
                 if (result == HitResult.Ignored) { passed = true; continue; }
                 StealFx.Cut(point, transform.forward, 1.8f, StealFx.Foe);
+                Sfx.At("Foe/arrow_hit", point, 0.6f);
                 Finish();
                 return true;
             }
@@ -144,6 +146,7 @@ public class FoeArrow : MonoBehaviour, IAttackThreat
         hit.PostureDamage = 25f;
         hit.BreakArmor = true;
         target.ReceiveDamage(hit);
+        Sfx.At("Foe/arrow_hit", point, 0.6f);
         StealFx.Cut(point, transform.forward, returned ? 3.2f : 1.8f, returned ? StealFx.Gold : StealFx.Foe);
         if (!returned) return;
         ThunderBolt3D.StrikeGold(point + Vector3.up * 12f, point, 0.8f, 2);

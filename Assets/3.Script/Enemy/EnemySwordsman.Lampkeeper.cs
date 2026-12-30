@@ -207,7 +207,7 @@ public partial class EnemySwordsman
             omenShown = true;
             appearAt = BehindTarget();
             ShadeFx.Omen(appearAt, OmenTime);
-            KindSound("Enemy/parry_tell", appearAt, 0.35f);
+            KindSound("Foe/omen", appearAt, 0.65f);
         }
         if (stateTime < goneTime) return;
         AppearAt(appearAt);

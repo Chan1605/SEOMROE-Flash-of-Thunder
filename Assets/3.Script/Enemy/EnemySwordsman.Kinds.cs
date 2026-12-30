@@ -148,10 +148,5 @@ public partial class EnemySwordsman
         OpenExecution(seconds);
     }
 
-    // 낮은 소리로 재생 (보스 소리를 함께 씀)
-    static void KindSound(string clip, Vector3 at, float volume)
-    {
-        AudioClip c = Resources.Load<AudioClip>("Audio/" + clip);
-        if (c != null) AudioSource.PlayClipAtPoint(c, at, volume * AudioOptions.SfxVolume);
-    }
+    static void KindSound(string clip, Vector3 at, float volume) => Sfx.At(clip, at, volume);
 }

@@ -38,6 +38,7 @@ public class EnemyPack
         if (Engaged || AliveCount == 0) return;
         Engaged = true;
         away = 0f;
+        Sfx.Play("Foe/alert", 0.5f);
         foreach (EnemySwordsman e in Members)
             if (e != null && e.IsAlive) e.OnPackEngaged();
         Changed?.Invoke(this);

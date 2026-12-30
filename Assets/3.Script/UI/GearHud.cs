@@ -119,6 +119,7 @@ public class GearHud : MonoBehaviour
 
     static void Celebrate(Vector3 at)
     {
+        Sfx.Play("Ui/equip", 0.65f);
         StealFx.Shock(at + Vector3.up * 0.5f, 2.6f, 0.8f, Gear.Thunder);
         ThunderBolt3D.Strike(at + Vector3.up * 14f, at, 0.8f, 2);
     }

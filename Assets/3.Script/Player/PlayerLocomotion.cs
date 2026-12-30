@@ -97,6 +97,7 @@ public class PlayerLocomotion : MonoBehaviour
     public float CurrentSpeed => currentSpeed;
     public float TurnRate => turnVelocity;
     public event System.Action<float> Landed; // 떨어지던 속도
+    public event System.Action Jumped;        // 이단 점프 포함
     public bool MovementLocked { get; set; }
     // 경사·계단에서 isGrounded가 잠깐 끊겨도 공중으로 치지 않도록 airborneDelay만큼 여유를 둠
     public bool IsGrounded => airTime < airborneDelay;
@@ -310,6 +311,7 @@ public class PlayerLocomotion : MonoBehaviour
         stopping = false;
         turnClock = -1f;
         verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+        Jumped?.Invoke();
         airTime = airborneDelay;
         airAnim = true;
         if (animator != null) animator.CrossFadeInFixedTime(JumpStartHash, jumpCrossFade, 0, 0f);
@@ -321,6 +323,7 @@ public class PlayerLocomotion : MonoBehaviour
         lastJumpPress = float.NegativeInfinity;
         airJumpsLeft--;
         verticalVelocity = Mathf.Sqrt(2f * doubleJumpHeight * -gravity);
+        Jumped?.Invoke();
         airAnim = true;
         if (animator == null) return;
 
