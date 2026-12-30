@@ -1,14 +1,14 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// 오른쪽 위: 지닌 뇌철 · 징표와 맡은 의뢰 (산문 숲 · 마을). 재료가 늘면 숫자가 잠깐 커짐
+// 오른쪽 위: 지닌 뇌철 · 징표, 다음에 갈 길(Journey)과 맡은 의뢰 (산문 숲 · 마을). 재료가 늘면 숫자가 잠깐 커짐
 public class ProgressHud : MonoBehaviour
 {
     const float X = 1430f, W = 450f, Top = 176f;
-    static readonly Color Muted = new Color(0.86f, 0.89f, 0.94f), Ready = new Color(1f, 0.85f, 0.42f);
+    static readonly Color Muted = new Color(0.86f, 0.89f, 0.94f), Ready = new Color(1f, 0.85f, 0.42f), Road = new Color(0.95f, 0.8f, 0.45f);
 
     Text iron, marks;
-    readonly Text[] lines = new Text[6];
+    readonly Text[] lines = new Text[7];
     int shownIron, shownMarks;
     public static float Bottom { get; private set; } // 의뢰 목록이 끝나는 높이 (GearHud 카드가 그 아래에 뜸). 목록이 없으면 0
     float ironPop, markPop;
@@ -55,6 +55,11 @@ public class ProgressHud : MonoBehaviour
         iron.text = shownIron.ToString();
         marks.text = shownMarks.ToString();
         int n = 0;
+        if (Journey.Next >= 0)
+        {
+            lines[n].text = Journey.Goal;
+            lines[n++].color = Road;
+        }
         foreach (Quests.Def d in Quests.All)
         {
             QuestState s = Quests.State(d.id);

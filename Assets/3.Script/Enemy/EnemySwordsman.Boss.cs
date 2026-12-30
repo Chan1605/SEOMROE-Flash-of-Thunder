@@ -139,6 +139,7 @@ public partial class EnemySwordsman
         DestroyTelegraph();
         ResetWall();
         ResetKeeper();
+        ResetBlack();
         InitBossAI(); // 개편 상태(간파 쿨타임 · 패링 적응 · 위험 공격) 초기화
         ResetBossSkills(); // 새 패턴 쿨타임 · 2페이즈 분위기 되돌림 (연습장 재시작)
     }
@@ -153,6 +154,7 @@ public partial class EnemySwordsman
         DestroyTelegraph();
         ResetWall();
         ResetKeeper();
+        ResetBlack();
         BossSkillsOnDisable(); // 낙뢰 원 · 분위기 · 연출 카메라 정리
     }
 
@@ -162,6 +164,7 @@ public partial class EnemySwordsman
         if (!IsBoss) return;
         UpdateWall();
         UpdateKeeper();
+        UpdateBlack();
         UpdateRadialWaves(); // 팔방 검기 두 번째 고리
         if (postureBroken && state != State.Stun && state != State.Executed)
         {
@@ -212,7 +215,7 @@ public partial class EnemySwordsman
             StartRoar();
             return true;
         }
-        if (TryStormCall() || TryKeeperMove(dist)) return true;
+        if (TryStormCall() || TryKeeperMove(dist) || TryBlackMove(dist)) return true;
         if (localTime < attackReadyTime || dist <= data.AttackRange + 1f) return false;
 
         bool canLeap = data.LeapAttack != null && localTime >= leapReadyTime && dist >= data.LeapMinDistance && dist <= data.LeapMaxDistance;
@@ -624,6 +627,7 @@ public partial class EnemySwordsman
     {
         pendingPhase2 = false;
         phase2 = true;
+        if (IsBlack && act >= LastAct && phaseFx != null) phaseFx.Exit(true); // 붉은 하늘을 걷고 어둠이 덮음 (BlackAltar)
         if (swingActive) EndSwing();
         currentAttack = null;
         moveSpeed = 0f;
@@ -631,7 +635,8 @@ public partial class EnemySwordsman
         waveReadyTime = localTime + data.RoarTime + 1f;
         SetState(State.BossRoar);
 
-        DamageEvents.RaiseLabel(transform.position + Vector3.up * 3f, "분노", new Color(1f, 0.25f, 0.2f));
+        if (!IsBlack) DamageEvents.RaiseLabel(transform.position + Vector3.up * 3f, "분노", new Color(1f, 0.25f, 0.2f));
+        BlackActBegins();
         if (bossCamera != null)
         {
             bossCamera.Shake(0.25f, 0.6f);
@@ -673,8 +678,10 @@ public partial class EnemySwordsman
     HitResult BossReceiveDamage(DamageInfo info)
     {
         if (reviving || state == State.BossIntro || awaitingIntro) return HitResult.Ignored; // 부활 · 등장 연출 중 · 등장 전엔 무적
+        if (kneeling && info.Weight != AttackWeight.Execution) return HitResult.Ignored; // 막의 끝은 처형으로만
         if (WallBlocks(ref info)) return HitResult.Blocked; // 강우의 철벽
         KeeperFound(info); // 헛것 사이의 진짜를 벰
+        BlackStruck(ref info); // 제 벼락에 맞은 흑뢰
         info = Lighten(info);
         if (TryDeflectSkill(info)) return HitResult.Blocked; // 섬뢰일도를 쿨타임마다 튕겨내고 반격
         float max = data.MaxHealth * healthScale;
@@ -698,6 +705,7 @@ public partial class EnemySwordsman
         if (state != State.Executed) Flinch(info.Direction, info.Weight != AttackWeight.Light); // 보스도 맞으면 움찔
         if (health <= 0f)
         {
+            if (BlackFalls()) return HitResult.Hit; // 흑뢰는 무릎을 꿇고 처형을 기다림
             if (CanRevive) BeginRevive(); // 1페이즈는 쓰러졌다가 2페이즈로 일어남
             else Die();
             return HitResult.Hit;
@@ -734,7 +742,7 @@ public partial class EnemySwordsman
         && state != State.BossRevive && state != State.BossIntro
         && !(state == State.BossGrab && grabConnected);
 
-    void BreakPosture(Vector3 hitDirection)
+    void BreakPosture(Vector3 hitDirection, float seconds = 0f, string label = "체간 붕괴!")
     {
         if (swingActive) EndSwing();
         currentAttack = null;
@@ -744,7 +752,7 @@ public partial class EnemySwordsman
         postureBroken = true;
         posture = MaxPosture;
         moveSpeed = 0f;
-        stunDuration = data.PostureBreakStun;
+        stunDuration = seconds > 0f ? seconds : data.PostureBreakStun;
         attackReadyTime = Mathf.Max(attackReadyTime, localTime + stunDuration);
         if (animator.HasState(0, BossStaggerHash)) animator.CrossFadeInFixedTime(BossStaggerHash, 0.05f, 0, 0f);
         animLockUntil = localTime + stunDuration;
@@ -753,7 +761,7 @@ public partial class EnemySwordsman
         OpenExecution(stunDuration);
 
         Flash(postureBreakColor);
-        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.8f, "체간 붕괴!", DamageEvents.BreakColor);
+        DamageEvents.RaiseLabel(transform.position + Vector3.up * 2.8f, label, DamageEvents.BreakColor);
         if (bossCamera != null) bossCamera.Shake(0.18f, 0.25f);
         Log($"체간 붕괴 · {stunDuration:F1}초");
     }

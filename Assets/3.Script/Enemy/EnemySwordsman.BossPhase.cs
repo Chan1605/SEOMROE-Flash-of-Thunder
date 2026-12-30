@@ -26,7 +26,7 @@ public partial class EnemySwordsman
     PlayerCombat lockedCombat;
     PlayerHealth lockedHealth;
 
-    bool CanRevive => IsBoss && !phase2 && !reviving && data.Phase2Ratio > 0f;
+    bool CanRevive => IsBoss && (IsBlack ? act < LastAct : !phase2) && !reviving && data.Phase2Ratio > 0f;
     float BossMaxHealth => data.MaxHealth * healthScale;
 
     // ===== 부활 =====
@@ -80,11 +80,12 @@ public partial class EnemySwordsman
     {
         reviveRose = true;
         reviveRoseAt = stateTime;
+        if (IsBlack) act++;
         Vector3 c = transform.position;
         BossBolt(c + new Vector3(-1.5f, 28f, 1f), c, 1.8f, 4); // 보스마다 다른 번개 색
         BossSound(BossSfx.Cue.Thunder);
         if (bossCamera != null) bossCamera.Shake(0.25f, 0.4f);
-        if (phaseFx != null && !IsKeeper) phaseFx.Enter(); // 하늘이 먼저 어두워지기 시작
+        if (phaseFx != null && ReddensSky) phaseFx.Enter(); // 하늘이 먼저 어두워지기 시작
         if (animator.HasState(0, BossGetUpHash)) animator.CrossFadeInFixedTime(BossGetUpHash, 0.2f, 0, 0f);
         DamageEvents.RaiseLabel(c + Vector3.up * 2.6f * transform.lossyScale.y, "다시 일어선다", new Color(1f, 0.3f, 0.25f));
         Log("부활");

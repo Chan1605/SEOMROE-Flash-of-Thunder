@@ -10,6 +10,8 @@ using UnityEngine.UI;
 //  - 수련 완료 = 이번 판에 수련장을 나왔거나(RunState 표시) 예전에 한 번이라도 끝냈으면
 //  - 잠긴 포탈에 다가가면: 안내 문구 + 카메라가 봉인된 문 → 지금 가야 할 포탈 순서로 비춤
 //  - [변경] routes: 진행 표시(RunState flag)에 따라 목적지를 바꿈. 위에서부터 조건이 맞는 첫 경로 (흑뢰 토벌 뒤 산문 → 시련의 터)
+//  - 산문 숲으로 가는 문(남쪽)은 여정의 문: 열린 지역이 둘 이상이면 Tab으로 골라 바로 감 (Journey). 처음에는 다음에 갈 곳이 골라져 있음
+//  - 북쪽 산문은 흑뢰를 벤 뒤에 열림 (AfterClear)
 //    산문 포탈에 경로가 비어 있으면 기본 경로(토벌 → 시련의 터)를 코드에서 채움 → 씬을 고치지 않아도 적용, 인스펙터에서 덮어쓸 수 있음
 public class VillagePortal : MonoBehaviour
 {
@@ -19,7 +21,7 @@ public class VillagePortal : MonoBehaviour
     public const string TutorialReturnPoint = "VillagePortals/Portal_Tutorial/Arrive"; // 수련장 · 연습장에서 돌아올 때
     public const string FromVillageFlag = "FromVillage"; // 마을 포탈로 떠났다는 표시 (연습장에서 마을로 돌아가기 허용)
 
-    public enum When { Always, BeforeTutorial, AfterTutorial, Never }
+    public enum When { Always, BeforeTutorial, AfterTutorial, Never, AfterClear, OnJourney } // OnJourney: 수련을 마치고 아직 흑뢰를 베기 전
     public const string TrialSpawn = "Zone_3_Trial/Generated/RespawnPoint"; // [변경] 본편 시련의 터 입구
 
     // [변경] 진행에 따른 목적지. requireFlag가 켜져 있으면 이 경로 (scene이 비면 원래 씬)
@@ -62,6 +64,14 @@ public class VillagePortal : MonoBehaviour
     [SerializeField] float guideShot = 2.2f;   // 가야 할 포탈을 비추는 시간
     static readonly Color Gold = new Color(0.95f, 0.8f, 0.45f);
     static readonly List<VillagePortal> all = new List<VillagePortal>();
+    static readonly HashSet<string> told = new HashSet<string>(); // 잠긴 까닭을 이미 보여 준 문 (다시 다가가면 문구만, E를 누르면 다시 보여 줌)
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetOnPlay() => told.Clear();
+
+    // 여정의 문
+    bool Road => sceneName == ForestMap.SceneName;
+    int chosen = -1;
 
     public static bool TutorialDone => RunState.HasFlag(TutorialDoneFlag) || TutorialDirector.CompletedBefore;
 
@@ -72,6 +82,7 @@ public class VillagePortal : MonoBehaviour
     {
         get
         {
+            if (Road) return RegionMap.All[Mathf.Max(0, chosen)].scene;
             Route r = ActiveRoute;
             if (r != null && !string.IsNullOrEmpty(r.scene)) return r.scene;
             return UseAlt ? altScene : sceneName;
@@ -82,6 +93,7 @@ public class VillagePortal : MonoBehaviour
     {
         get
         {
+            if (Road) return Journey.Place(Mathf.Max(0, chosen));
             Route r = ActiveRoute;
             if (r != null && !string.IsNullOrEmpty(r.displayName)) return r.displayName;
             return UseAlt && !string.IsNullOrEmpty(altName) ? altName : displayName;
@@ -89,7 +101,8 @@ public class VillagePortal : MonoBehaviour
     }
 
     static bool Check(When w) =>
-        w == When.Always || (w == When.BeforeTutorial && !TutorialDone) || (w == When.AfterTutorial && TutorialDone);
+        w == When.Always || (w == When.BeforeTutorial && !TutorialDone) || (w == When.AfterTutorial && TutorialDone)
+        || (w == When.AfterClear && RunState.HasFlag(BossReward.ClearedFlag)) || (w == When.OnJourney && TutorialDone && !Journey.Ended);
 
     Transform player;
     PlayerHealth health;
@@ -128,6 +141,7 @@ public class VillagePortal : MonoBehaviour
        // BuildSwirl();
         portalFx = WarpPortalFx.Create(transform, transform.TransformPoint(Vector3.up * 2.5f), transform.rotation, portalRadius * 0.95f,
             new Color(color.r * 0.8f, color.g * 1.1f, color.b * 1.8f), new Color(0.02f, 0.06f, 0.2f), false, 0f); // 빛은 기존 Glow가 담당
+        if (Road) chosen = Mathf.Max(0, Journey.Next);
         BuildPrompt();
         BuildBanner();
         wasOpen = !Check(unlock);
@@ -159,6 +173,7 @@ public class VillagePortal : MonoBehaviour
             prompt.text = !near || showing ? "" : open ? $"E   {TargetName}" : $"{displayName}  —  {lockedHint}"; // TargetName
 
         // 잠긴 문: 범위에 들어오는 순간(또는 E) 안내 연출
+        if (Road) ShowRoad(near && open && !showing);
         bool entered = near && !wasNear;
         wasNear = near;
         if (near) PlayerSteal.HoldKey(); // [변경] 문 앞에서는 E가 이동
@@ -168,12 +183,44 @@ public class VillagePortal : MonoBehaviour
         bool pressed = kb != null && kb.eKey.wasPressedThisFrame;
         if (!open)
         {
-            if (entered || pressed) StartCoroutine(ShowLocked());
+            if (entered && told.Add(name) || pressed) StartCoroutine(ShowLocked());
             return;
         }
+        if (Road && kb != null && kb.tabKey.wasPressedThisFrame) Turn();
         if (!pressed) return;
         RunState.SetFlag(FromVillageFlag);
         SceneTransition.Load(TargetScene, true, TargetSpawn); // [변경]
+    }
+
+    // ===== 여정의 문: 어디로 갈지 고르기 =====
+    Text places, state;
+
+    void Turn()
+    {
+        for (int i = 1; i <= RegionMap.All.Length; i++)
+        {
+            int next = (chosen + i) % RegionMap.All.Length;
+            if (!Journey.Open(next)) continue;
+            chosen = next;
+            return;
+        }
+    }
+
+    void ShowRoad(bool on)
+    {
+        places.enabled = state.enabled = on;
+        if (!on) return;
+        string row = "";
+        int open = 0;
+        for (int i = 0; i < RegionMap.All.Length; i++)
+        {
+            if (!Journey.Open(i)) continue;
+            open++;
+            string tint = i == chosen ? "#F2CC73" : i == Journey.Next ? "#FFFFFFCC" : "#FFFFFF73";
+            row += (row.Length > 0 ? "        " : "") + $"<color={tint}>{Journey.Place(i)}</color>";
+        }
+        places.text = open > 1 ? row : "";
+        state.text = Journey.State(chosen) + (open > 1 ? "      Tab  다른 곳" : "");
     }
 
     // 열림: 푸른 결계 + 소용돌이 / 잠김: 붉고 흐린 결계, 소용돌이 없음
@@ -334,6 +381,21 @@ public class VillagePortal : MonoBehaviour
         p.anchoredPosition = new Vector2(0f, 200f);
         p.sizeDelta = new Vector2(1000f, 44f);
         prompt.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);
+        if (!Road) return;
+        places = RoadLine(canvas.transform, 26, 256f, Color.white);
+        state = RoadLine(canvas.transform, 21, 160f, new Color(1f, 1f, 1f, 0.7f));
+    }
+
+    Text RoadLine(Transform root, int size, float y, Color c)
+    {
+        Text t = UIKit.Text(root, "", font, size, c, TextAnchor.MiddleCenter);
+        t.supportRichText = true;
+        RectTransform r = t.rectTransform;
+        r.anchorMin = r.anchorMax = new Vector2(0.5f, 0f);
+        r.anchoredPosition = new Vector2(0f, y);
+        r.sizeDelta = new Vector2(1400f, 40f);
+        t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);
+        return t;
     }
 
     void OnDrawGizmosSelected()

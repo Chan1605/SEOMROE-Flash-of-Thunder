@@ -79,7 +79,11 @@ public static class TempleMap
         gate = Gate, bossYard = Yard, spots = Spots, trails = Trails, groups = Groups, chests = Chests,
         pondCenter = new Vector2(81f, -75f), pondRadius = 4.6f, pondDepth = 0.5f,
         shortcutTrail = 14, shortcutAt = 0.82f, health = 1.5f, damage = 1.3f,
-        links = new[] { new Link { spot = Yard, offset = new Vector2(-11f, 9f), scene = "Village", text = "마을로 돌아가기", afterBoss = true } },
+        links = new[]
+        {
+            new Link { spot = Yard, offset = new Vector2(-11f, 9f), scene = "Village", text = "마을로 돌아가기", afterBoss = true },
+            new Link { spot = Yard, offset = new Vector2(11f, 9f), scene = AltarMap.SceneName, text = "흑뢰의 제단으로", afterBoss = true },
+        },
         lamps = new[]
         {
             new Lamp { spot = Gate, offset = new Vector2(1f, 6.5f) },

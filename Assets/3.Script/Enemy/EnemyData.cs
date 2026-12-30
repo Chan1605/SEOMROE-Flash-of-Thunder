@@ -118,6 +118,7 @@ public class EnemyData : ScriptableObject
     [SerializeField] float reviveFallTime = 1.6f;   // 쓰러져 있는 시간
     [SerializeField] float reviveFillTime = 1.6f;   // 일어나며 체력이 차오르는 시간
     [SerializeField] bool lampkeeper = false; // 석등을 끄고 헛것 사이에 숨음 (EnemySwordsman.Lampkeeper.cs)
+    [SerializeField] bool threeActs = false; // 최종 보스 흑뢰: 칼 · 벼락 · 어둠 세 막 (EnemySwordsman.Black.cs). Thunder Rain 수치는 벼락 부름이 씀
     [SerializeField] bool ironWall = false; // 앞을 막는 철벽 + 천둥 부름 (EnemySwordsman.IronWall.cs). Thunder Rain 수치는 천둥 부름이 씀
     [SerializeField] bool introPortal = true;       // 첫 등장: 레터박스 + 포탈에서 걸어 나옴
     [SerializeField] float phase2Speed = 1.15f;       // 2페이즈 동작 배속
@@ -306,6 +307,7 @@ public class EnemyData : ScriptableObject
     public bool IntroPortal => introPortal;
     public bool IronWall => ironWall;
     public bool Lampkeeper => lampkeeper;
+    public bool ThreeActs => threeActs;
     public bool ParryTell => parryTell;
     public float ParryTellLead => parryTellLead;
     public float Phase2LeapHeightScale => phase2LeapHeightScale;

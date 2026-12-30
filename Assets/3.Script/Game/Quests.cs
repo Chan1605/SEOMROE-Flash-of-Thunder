@@ -3,7 +3,7 @@ using UnityEngine;
 
 // 마을 의뢰판의 의뢰. 맡기 → 지역에서 해내기 → 돌아와 보고하면 보상
 //  현상수배: 이미 벤 강적도 다시 맡으면 더 강해져 돌아옴 (되풀이) · 구출: 풀어 준 사람이 마을에 남고 새 일이 열림 · 채집: 약초꾼을 구하면 열림
-public enum QuestId { WantedRaven, WantedHunter, WantedGale, RescueSmith, RescueHerbalist, Herbs, WantedGraver, WantedBeacon, WantedRain, Stones, WantedEraser, WantedBell, WantedKeeper, Lamps } // 저장 번호 유지: 뒤에만 추가
+public enum QuestId { WantedRaven, WantedHunter, WantedGale, RescueSmith, RescueHerbalist, Herbs, WantedGraver, WantedBeacon, WantedRain, Stones, WantedEraser, WantedBell, WantedKeeper, Lamps, WantedBlack } // 저장 번호 유지: 뒤에만 추가
 public enum QuestKind { Wanted, Rescue, Gather }
 public enum QuestState { Open, Taken, Ready, Closed } // Ready: 해냈고 보고만 남음
 
@@ -57,6 +57,8 @@ public static class Quests
             place = "등불 마당", text = "평생 등을 켜던 손으로 이제는 불을 끈다. 여럿으로 보이거든 석등부터 켜라. 헛것은 불을 못 견딘다.", iron = 30, marks = 4 },
         new Def { id = QuestId.Lamps, kind = QuestKind.Gather, tag = "등불 공양", title = "석등 밝히기", client = "떠돌이 스님", region = 2, spot = TempleMap.OneGate, need = 5,
             place = "절 곳곳의 석등", text = "꺼진 석등은 번개가 튀면 다시 산다. 다섯만 밝혀 주면 길 잃은 이들이 돌아올 게다.", iron = 26, points = 1 },
+        new Def { id = QuestId.WantedBlack, kind = QuestKind.Wanted, title = "흑뢰", client = "이름 없는 편지", region = 3, spot = AltarMap.Yard, group = 0,
+            place = "흑뢰의 제단", text = "숲의 칼, 협곡의 벼락, 절의 어둠. 배운 것을 모두 들고 오라. 제단에서 기다린다.", iron = 40, marks = 6 },
     };
 
     public static Def Get(QuestId id) => All[(int)id];

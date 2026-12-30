@@ -68,6 +68,7 @@ public class StealHud : MonoBehaviour
         canvas.transform.SetParent(null, false); // 플레이어 크기 · 회전과 무관하게
         views[0] = BuildSlot(font, SlotX, "E");
         views[1] = BuildSlot(font, SlotX2, "T");
+        views[2] = BuildSlot(font, SlotX2, "X"); // 흑뢰에게서 빼앗은 기술
 
         hint = UIKit.Text(canvas.transform, "", font, 28, Color.white, TextAnchor.MiddleCenter);
         UIKit.Place(hint.rectTransform, 0f, 760f, 1920f, 40f);
@@ -121,6 +122,11 @@ public class StealHud : MonoBehaviour
         bool empty = art == StolenArt.None;
         bool reserved = index > 0 && index < steal.SlotCount; // 도둑까마귀의 둘째 칸은 비어 있어도 흐리게 보여 줌
         view.group.alpha = Mathf.MoveTowards(view.group.alpha, !empty ? 1f : reserved ? 0.4f : 0f, dt * 5f);
+        if (index == PlayerSteal.PowerSlot) // T 칸이 있으면 그 왼쪽
+        {
+            if (!empty && view.group.alpha < 0.05f) view.punch = 1f;
+            view.slot.anchoredPosition = new Vector2((steal.SlotCount > 1 ? SlotX2 * 2f - SlotX : SlotX2) + SlotSize * 0.5f, -SlotY);
+        }
         if (!empty) view.icon.sprite = StealIcons.Get(art);
         view.icon.enabled = !empty || !reserved;
         view.punch = Mathf.MoveTowards(view.punch, 0f, dt * 2.2f);
@@ -171,9 +177,9 @@ public class StealHud : MonoBehaviour
 public static class StealIcons
 {
     const int Size = 96;
-    static Sprite charge, wave, guard, dart, blink, storm;
+    static Sprite charge, wave, guard, dart, blink, storm, thunder;
 
-    public static Sprite Get(StolenArt art) => art == StolenArt.Arrow ? dart != null ? dart : dart = Draw(DartShape)
+    public static Sprite Get(StolenArt art) => art == StolenArt.Thunder ? thunder != null ? thunder : thunder = Draw(ThunderShape) : art == StolenArt.Arrow ? dart != null ? dart : dart = Draw(DartShape)
         : art == StolenArt.Blink ? blink != null ? blink : blink = Draw(BlinkShape)
         : art == StolenArt.Storm ? storm != null ? storm : storm = Draw(StormShape)
         : art == StolenArt.Charge
@@ -291,6 +297,14 @@ public static class StealIcons
         float upper = Mathf.Min(0.19f - Mathf.Abs(x - 0.42f * (y - 0.05f) + 0.02f), Mathf.Min(0.88f - y, y + 0.02f));
         float lower = Mathf.Min((y + 0.9f) * 0.21f - Mathf.Abs(x - 0.42f * (y + 0.32f) - 0.02f), Mathf.Min(0.14f - y, y + 0.9f));
         return Mathf.Max(upper, lower);
+    }
+
+    // 번개를 가로지르는 칼자국 셋
+    static float ThunderShape(float x, float y)
+    {
+        float bolt = Put(StormShape, x, y, 0.95f), cut = -1f;
+        for (int i = -1; i <= 1; i++) cut = Mathf.Max(cut, Slit(x, y - 0.42f * i, 0.32f) * 0.6f);
+        return Mathf.Max(Mathf.Min(bolt, -cut - 0.05f), cut);
     }
 
     // 위는 평평하고 아래로 뾰족한 방패 테두리 + 가운데 세로 심

@@ -35,6 +35,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scene/DarkTemple.unity
     guid: 5ee2d4b6ee9321f4a837eca2460ead26
+  - enabled: 1
+    path: Assets/1.Scene/BlackAltar.unity
+    guid: e338a6ef728d7dd4db09c5082d03c52d
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

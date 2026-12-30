@@ -137,7 +137,7 @@ public class ResultScreen : MonoBehaviour
         if (Application.CanStreamedLevelBeLoaded(TitleScreen.SceneName))
             AddButton(buttons.transform, "MAIN MENU", next, () => SceneTransition.Load(TitleScreen.SceneName, false));
         string hintText = !HasVillage ? "CONTINUE: 계속 탐험 · 시련의 터 도전"
-            : EndingCredits.Seen ? "CONTINUE: 마을로 돌아감 · 산문 포탈에서 시련의 터 도전" : "CONTINUE: 엔딩 → 마을로 돌아감";
+            : EndingCredits.Seen ? "CONTINUE: 마을로 돌아감 · 북쪽 산문에서 시련의 터 도전" : "CONTINUE: 엔딩 → 마을로 돌아감";
         Text hint = UIKit.Text(buttons.transform, hintText, bodyFont, 20, new Color(1f, 1f, 1f, 0.4f), TextAnchor.MiddleLeft);
         UIKit.Place(hint.rectTransform, x, 960f, 800f, 30f);
     }

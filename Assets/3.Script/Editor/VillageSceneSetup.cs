@@ -74,7 +74,8 @@ public static class VillageSceneSetup
         Portal(portals, root, terrain, theme, "Gate_West", Vector3.left, "Portal_Tutorial", "Tutorial", "수련장",
             VillagePortal.When.Always, VillagePortal.When.BeforeTutorial, font, nav, "Training", "연습장"); // [변경] 수련 뒤엔 연습장으로
         Portal(portals, root, terrain, theme, "Gate_Exit", Vector3.forward, "Portal_Sanmun", SceneTransition.MainScene, "산문",
-            VillagePortal.When.AfterTutorial, VillagePortal.When.AfterTutorial, font, nav);
+            VillagePortal.When.AfterClear, VillagePortal.When.Never, font, nav);
+        VillageRoadSetup.Apply(portals);
 
         bool shrine = PlaceShrine(terrain, c + new Vector3(0.4f * R, 0f, -0.3f * R), c);
         int props = PlaceProps(terrain, theme);

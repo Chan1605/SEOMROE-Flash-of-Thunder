@@ -120,7 +120,8 @@ public class BgmDirector : MonoBehaviour
         if (scene == "Tutorial" || scene == "Training") return BossFight(out bool p2) ? (p2 ? "boss_phase2" : "boss") : "training";
         if (BossFight(out bool phase2)) return phase2 ? "boss_phase2" : "boss";
         if (scene == "Dungeon") return "dungeon";
-        if ((scene == GorgeMap.SceneName || scene == TempleMap.SceneName) && !EnemyPack.InCombat) return "dungeon";
+        if (scene == AltarMap.SceneName && RegionDirector.Instance != null && !Quests.LeaderPresent(RegionDirector.Instance.Land.Index, 0)) return "village_dawn";
+        if ((scene == GorgeMap.SceneName || scene == TempleMap.SceneName || scene == AltarMap.SceneName) && !EnemyPack.InCombat) return "dungeon";
         ZoneArena zone = ZoneArena.Fighting;
         if (zone != null) return zone.Endless ? "trial" : "battle";
         if (EnemyPack.InCombat) return "battle"; // 탐색 지역의 적 무리

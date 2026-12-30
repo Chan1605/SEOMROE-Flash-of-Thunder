@@ -19,6 +19,10 @@ public partial class PlayerSteal
     const float RoundGap = 0.5f, BranchReach = 6.5f;
     const float StormAt = 0.32f, StormGap = 0.07f, StormRecovery = 0.4f, StormReach = 13f, StormRadius = 1.9f, StormDamage = 58f, StormCooldown = 5.5f;
 
+    // 뇌광 연참 (흑뢰의 기술)
+    const int LegCount = 3;
+    const float LegTime = 0.17f, LegGap = 0.07f, LegPast = 4.2f, LegReach = 15f, LegDamage = 58f, LegWidth = 1.7f, LastAt = 0.16f, LastRadius = 3.4f, LastDamage = 95f, ThunderEnd = 0.45f, ThunderCooldown = 8f;
+
     int shots, darts;
     readonly List<EnemySwordsman> prey = new List<EnemySwordsman>();
 
@@ -150,6 +154,90 @@ public partial class PlayerSteal
         Attacker = gameObject, Damage = damage * (stats != null ? stats.AttackPower : 1f), PostureDamage = posture, Weight = AttackWeight.Heavy, BreakArmor = true,
         Lightning = lightning, HitPoint = e.transform.position + Vector3.up * 1.2f, Direction = dir
     });
+
+    // --- 뇌광 연참: 흑뢰처럼 번개가 되어 세 번 꿰뚫고, 끝에 검은 벼락을 떨어뜨림. 지나간 길이 번쩍여 어둠 속의 석등이 켜짐 ---
+    void StartThunder()
+    {
+        phase = Phase.Thunder;
+        shots = 0;
+        look = StealFx.Foe;
+        health.SetInvulnerable((LegTime + LegGap) * LegCount + LastAt + 0.3f);
+        controller.enabled = false;
+        Leg();
+    }
+
+    void Leg()
+    {
+        Hunt(LegReach, 180f, 1);
+        from = transform.position;
+        Vector3 aim = prey.Count > 0 ? Flat(prey[0].transform.position - from) : direction;
+        float far = prey.Count > 0 ? aim.magnitude + LegPast : 7f;
+        if (aim.sqrMagnitude > 0.04f) direction = aim.normalized;
+        else if (shots > 0) direction = -direction;
+        if (prey.Count > 0) direction = Quaternion.Euler(0f, shots == 0 ? 0f : shots == 1 ? 11f : -11f, 0f) * direction; // 지나온 길과 엇갈리게
+        to = charge.ClampByObstacles(from, from + direction * far);
+        to.y = StealFx.Ground(to, out _).y;
+        transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+        animator.CrossFadeInFixedTime(shots % 2 == 0 ? RushHash : SmashHash, 0.02f, 0, 0f);
+        if (afterimage != null) afterimage.Emit(LegTime, GhostColor);
+        if (followCamera != null) followCamera.HoldFollow(0.05f);
+        StealFx.Path(from + Vector3.up * 1.05f, to + Vector3.up * 1.05f, LegTime, 0.4f, look);
+        ThunderBolt3D.StrikeDark(from + Vector3.up * 1.2f, to + Vector3.up * 1.2f, 0.8f, 3);
+        Darkness.Flash(from, 0.8f);
+        Darkness.Flash(Vector3.Lerp(from, to, 0.5f), 1f);
+        Darkness.Flash(to, 1f);
+        AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_dash");
+        if (clip == null) clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_03");
+        if (clip != null) AudioSource.PlayClipAtPoint(clip, from, 0.6f * AudioOptions.SfxVolume);
+        hits.Clear();
+        struck = false;
+    }
+
+    void UpdateThunder()
+    {
+        float step = LegTime + LegGap;
+        if (shots < LegCount)
+        {
+            float t = Mathf.Clamp01((timer - shots * step) / LegTime);
+            Vector3 before = transform.position;
+            transform.position = Vector3.Lerp(from, to, t);
+            bolting = true;
+            int count = Physics.OverlapCapsuleNonAlloc(before + Vector3.up, transform.position + Vector3.up, LegWidth, buffer, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (Hit(buffer[i], LegDamage, 16f, direction, 0f)) StealFx.Cut(Chest(buffer[i]), direction, 3.4f, look);
+            bolting = false;
+            if (timer < (shots + 1) * step) return;
+            transform.position = to;
+            shots++;
+            if (shots < LegCount) { Leg(); return; }
+            controller.enabled = true;
+            Hunt(LegReach, 180f, 1);
+            if (prey.Count > 0)
+            {
+                Vector3 back = Flat(prey[0].transform.position - transform.position);
+                if (back.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(direction = back.normalized);
+            }
+            animator.CrossFadeInFixedTime(BlastHash, 0.04f, 0, 0f);
+            hits.Clear();
+            return;
+        }
+        float rest = timer - LegCount * step;
+        if (!struck && rest >= LastAt)
+        {
+            struck = true;
+            EnemySwordsman e = prey.Count > 0 ? prey[0] : null;
+            Vector3 ground = StealFx.Ground(e != null && e.CanBeTargeted ? e.transform.position : transform.position + direction * 3f, out Vector3 normal);
+            ThunderBolt3D.StrikeDark(ground + new Vector3(2f, 28f, -1f), ground, 1.8f, 4);
+            StealFx.Shock(ground, normal, LastRadius + 0.8f, 1.3f, look);
+            bolting = true;
+            int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up * 0.8f, LastRadius, buffer, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++) Hit(buffer[i], LastDamage, 35f, direction, 0f);
+            bolting = false;
+            BoltAftermath(ground, LastRadius);
+            if (hitCount > 0) CombatTime.SlowEnemies(0.03f, 0.12f, 0.08f);
+        }
+        if (rest >= LastAt + ThunderEnd) End(true);
+    }
 
     // --- 낙뢰 부름 ---
     void StartStorm()

@@ -44,9 +44,9 @@ public class RegionDark : MonoBehaviour
         thunder = player.GetComponent<PlayerThunder>();
         for (int i = 0; i < lamps.Length; i++) if (!InYard(i)) field++;
 
-        bool wanted = Quests.Taken(QuestId.Lamps) && Quests.Count(QuestId.Lamps) < Quests.Get(QuestId.Lamps).need;
+        bool wanted = land == TempleMap.Map && Quests.Taken(QuestId.Lamps) && Quests.Count(QuestId.Lamps) < Quests.Get(QuestId.Lamps).need;
         if (wanted) PutOut(Quests.Get(QuestId.Lamps).need - Quests.Count(QuestId.Lamps));
-        bool night = bossWaits || wanted;
+        bool night = bossWaits && !land.nightLater || wanted;
         quiet = true;
         for (int i = 0; i < lamps.Length; i++)
         {
@@ -135,9 +135,23 @@ public class RegionDark : MonoBehaviour
         dark.SetDepth(open);
     }
 
+    // 싸우는 도중 마당의 불이 모두 꺼지고 밤이 옴 (흑뢰의 3막)
+    public void NightFalls()
+    {
+        if (dark != null) return;
+        foreach (DarkLamp lamp in lamps) lamp.Douse();
+        dark = Darkness.Begin(director.Player, true);
+        Dim();
+    }
+
     // 쓰러지거나 쉬면 마당의 석등은 처음처럼 모두 켜짐
     public void ResetYard()
     {
+        if (land.nightLater && dark != null)
+        {
+            Darkness.Cancel();
+            dark = null;
+        }
         quiet = true;
         for (int i = 0; i < lamps.Length; i++) if (InYard(i)) lamps[i].Restore();
         quiet = false;

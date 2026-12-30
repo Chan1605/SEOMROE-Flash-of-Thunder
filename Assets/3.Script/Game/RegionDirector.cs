@@ -60,6 +60,7 @@ public class RegionDirector : MonoBehaviour
     readonly List<GameObject> herbs = new List<GameObject>();
     RegionMapScreen map;
     RegionDark dark; // 어두운 지역에만 있음
+    BlackAltar altar; // 흑뢰의 제단에만 있음
     PlayerStats stats;
     bool[] found => Progress.Found(land.Index); // 저장되는 값을 바로 씀
     PlayerHealth health;
@@ -115,6 +116,8 @@ public class RegionDirector : MonoBehaviour
 
         foreach (GameObject b in bossBarriers) b.SetActive(false);
         foreach (RegionChest c in chests) if (Progress.Chests(land.Index)[c.Index]) c.OpenAtOnce();
+        altar = GetComponent<BlackAltar>();
+        if (altar != null) altar.Init(this, font, Quests.LeaderPresent(land.Index, 0));
         doorOpen = Progress.Door(land.Index);
         if (doorOpen && door != null) SetDoor(1f);
         foreach (RegionMap.Group g in land.groups)
@@ -178,7 +181,7 @@ public class RegionDirector : MonoBehaviour
         band.leader = null;
         bool leads = g.leader != null && !band.leaderDown;
         int rank = leads ? Rank(band) : 0;
-        string kinds = (leads ? g.leaderKind.ToString() : "") + g.kinds + (rank >= 1 ? "s" : "") + (rank >= 3 ? "g" : ""); // 다시 수배된 강적은 부하도 늘어남
+        string kinds = (leads ? g.leaderKind.ToString() : "") + g.kinds + (rank >= 1 && altar == null ? "s" : "") + (rank >= 3 && altar == null ? "g" : ""); // 다시 수배된 강적은 부하도 늘어남
         int level = stats != null ? stats.Level - 1 : 0;
         float tough = (1f + HealthPerLevel * level) * land.health, sharp = (1f + DamagePerLevel * level) * land.damage;
         for (int i = 0; i < kinds.Length; i++)
@@ -200,6 +203,7 @@ public class RegionDirector : MonoBehaviour
             if (!isLeader) e.Died += fallen => IronDrop.Burst(fallen.transform.position, kind == 'g' || kind == 'w' || kind == 'm' ? 2 : kind == 'c' || kind == 'a' || kind == 'n' || Random.value < 0.7f ? 1 : 0, 0, player);
             e.JoinPack(pack, isLeader ? 0f : g.trail >= 0 ? 2.5f : 5f);
             if (isLeader) Lead(band, e);
+            if (isLeader && altar != null) altar.Prepare(e);
         }
     }
 
@@ -313,6 +317,11 @@ public class RegionDirector : MonoBehaviour
         int spot = land.SpotAt(new Vector2(player.position.x, player.position.z), -1f);
         if (spot == here) return;
         here = spot;
+        if (altar != null && spot == AltarMap.Fire) // 결전장까지 다시 뛰지 않게 화톳불에 닿기만 해도 여기서 일어섬
+        {
+            checkpoint = OnPath(World(land.spots[spot].at), player.position);
+            checkpointFacing = Quaternion.LookRotation(Vector3.ProjectOnPlane(World(land.spots[land.bossYard].at) - checkpoint, Vector3.up));
+        }
         if (spot < 0 || found[spot]) return;
         found[spot] = true;
         RegionMap.Spot s = land.spots[spot];
@@ -378,7 +387,13 @@ public class RegionDirector : MonoBehaviour
         }
     }
 
-    void Follow(RegionMap.Link l) => SceneTransition.Load(l.scene, true, RegionMap.Of(l.scene) == null ? TownReturn : null);
+    void Follow(RegionMap.Link l) => Go(l.scene, RegionMap.Of(l.scene) == null ? TownReturn : null);
+
+    void Go(string scene, string arrive)
+    {
+        if (altar != null && altar.EndingWaits) altar.PlayEnding(() => SceneTransition.Load(scene, true, arrive));
+        else SceneTransition.Load(scene, true, arrive);
+    }
 
     IEnumerator Cleared()
     {
@@ -389,7 +404,9 @@ public class RegionDirector : MonoBehaviour
         foreach (GameObject b in bossBarriers) b.SetActive(false);
         (int spots, int all) = CountSpots(false);
         (int secret, int secrets) = CountSpots(true);
-        Show(land.cleared, $"찾은 곳 {spots}/{all}  ·  숨은 곳 {secret}/{secrets}  ·  상자 {OpenedChests}/{chests.Length}", Good, 7f);
+        RegionMap.Link road = System.Array.Find(land.links, l => l.afterBoss && RegionMap.Of(l.scene) != null);
+        bool first = road != null && Progress.Kills(land.Index)[land.BossGroup] == 1;
+        Show(land.cleared, altar != null ? altar.Epilogue : first ? $"{road.text} 가는 문이 열렸다  ·  마을 남쪽 문에서도 바로 갈 수 있다" : $"찾은 곳 {spots}/{all}  ·  숨은 곳 {secret}/{secrets}  ·  상자 {OpenedChests}/{chests.Length}", Good, 7f);
     }
 
     // 떨어진 것을 줍고 숨 돌릴 틈을 두고 저장
@@ -554,7 +571,11 @@ public class RegionDirector : MonoBehaviour
         door.transform.Find("Leaf_R").localRotation = Quaternion.Euler(0f, 100f * open, 0f);
     }
 
-    void Leave() => SceneTransition.Load(VillagePortal.VillageScene, true, TownReturn);
+    void Leave() => Go(VillagePortal.VillageScene, TownReturn);
+
+    // 설정 메뉴의 VILLAGE로 떠날 때도 엔딩을 건너뛰지 않게
+    public bool EndingWaits => altar != null && altar.EndingWaits;
+    public void GoHome() => Leave();
 
     // ===== 쉬기 · 쓰러짐 =====
     void OnRested(Shrine shrine)
@@ -566,6 +587,7 @@ public class RegionDirector : MonoBehaviour
         checkpointFacing = player.rotation;
         foreach (Band b in bands) Spawn(b);
         if (dark != null) dark.ResetYard();
+        if (altar != null) altar.Restart();
     }
 
     void OnPlayerDied()
@@ -586,11 +608,12 @@ public class RegionDirector : MonoBehaviour
             Spawn(b);
         }
         if (dark != null) dark.ResetYard();
+        if (altar != null) altar.Restart();
         MovePlayer(checkpoint, checkpointFacing);
         health.Revive();
         here = -1;
         dying = false;
-        Show("다시 일어섰다", "적은 되살아났지만 얻은 것은 그대로다", Muted, 3.5f);
+        Show("다시 일어섰다", altar != null && altar.Reached > 1 ? $"흑뢰는 {altar.Reached}막에서 기다린다  ·  빼앗은 힘은 그대로다" : "적은 되살아났지만 얻은 것은 그대로다", Muted, 3.5f);
     }
 
     void MovePlayer(Vector3 to, Quaternion facing)

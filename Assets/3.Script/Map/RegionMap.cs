@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 // 탐색형 지역 하나의 배치: 장소 · 길 · 적 무리 · 상자 · 낙뢰 지대. 좌표는 지역 중심 기준 (x 동, y 북)
 //  지형 생성(RegionBuilder)과 진행(RegionDirector) · 지도(RegionMapScreen) · 저장(Progress)이 같은 값을 읽음 → 값만 고치고 다시 생성하면 됨
-//  지역: ForestMap(산문 숲) · GorgeMap(뇌운 협곡) · TempleMap(불 꺼진 절). 새 지역은 All 뒤에만 추가 (순서 = 저장 번호)
+//  지역: ForestMap(산문 숲) · GorgeMap(뇌운 협곡) · TempleMap(불 꺼진 절) · AltarMap(흑뢰의 제단). 새 지역은 All 뒤에만 추가 (순서 = 저장 번호)
 public class RegionMap
 {
     public class Spot
@@ -90,13 +90,14 @@ public class RegionMap
     public Lamp[] lamps = new Lamp[0]; // 있으면 어두운 지역 (RegionDark)
     public Vector2 pondCenter;
     public float pondRadius, pondDepth;
-    public int shortcutTrail;
+    public int shortcutTrail; // 지름길이 없으면 -1
     public float shortcutAt; // 지름길 문 자리 (길의 from 쪽에서만 열림)
     public bool rain;
+    public bool nightLater; // 석등은 있지만 밤은 싸움 도중에 옴 (흑뢰의 제단)
     public float health = 1f, damage = 1f; // 이 지역 적의 체력 · 공격력 배율
 
     static RegionMap[] all;
-    public static RegionMap[] All => all ??= new[] { ForestMap.Map, GorgeMap.Map, TempleMap.Map };
+    public static RegionMap[] All => all ??= new[] { ForestMap.Map, GorgeMap.Map, TempleMap.Map, AltarMap.Map };
     public int Index => System.Array.IndexOf(All, this);
     public int BossGroup => System.Array.FindIndex(groups, g => g.boss);
     public Vector2 LampAt(int i) => spots[lamps[i].spot].at + lamps[i].offset;

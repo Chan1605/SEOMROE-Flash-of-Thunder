@@ -23,7 +23,6 @@ public class BossHealthBar : MonoBehaviour
     CanvasGroup group;
     EnemySwordsman shown;
     float trail = 1f, trailHoldUntil, lastHp = 1f, flash, sheenPos = -1f, showT, hideAt = -1f, phasePunch;
-    bool phaseShown;
 
     public static Canvas Current { get; private set; }
     Canvas canvas;
@@ -133,10 +132,9 @@ public class BossHealthBar : MonoBehaviour
         float blink = shown.IsPostureBroken ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 16f) : 0f;
         postureImage.color = Color.Lerp(Color.Lerp(PostureLow, PostureHigh, posture * posture), Color.white, blink);
 
-        if (shown.IsPhase2 && !phaseShown)
+        if (shown.PhaseLabel != phaseText.text)
         {
-            phaseShown = true;
-            phaseText.text = "분노";
+            phaseText.text = shown.PhaseLabel;
             phasePunch = 1f;
         }
         phasePunch = Mathf.MoveTowards(phasePunch, 0f, dt * 2.5f);
@@ -193,8 +191,7 @@ public class BossHealthBar : MonoBehaviour
         lastHp = trail = boss.Health01;
         flash = 0f;
         sheenPos = -1f;
-        phaseShown = boss.IsPhase2;
-        phaseText.text = phaseShown ? "분노" : "";
+        phaseText.text = boss.PhaseLabel;
         nameText.text = boss.BossName;
         root.gameObject.SetActive(true);
         group.alpha = 0f;

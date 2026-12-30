@@ -189,12 +189,19 @@ public class RegionMapScreen : MonoBehaviour
         int down = 0, leaders = 0;
         foreach (var l in region.Leaders()) { leaders++; if (l.down) down++; }
         Line($"찾은 곳   {spots} / {allSpots}", font, 28, Muted, 130f, 260f);
-        Line($"숨은 곳   {secret} / {allSecret}", font, 28, HiddenColor, 130f, 304f);
-        Line($"보물 상자   {region.OpenedChests} / {region.Chests.Length}", font, 28, UIKit.Gold, 130f, 348f);
-        Line($"이름 있는 강적   {down} / {leaders}", font, 28, Foe, 130f, 392f);
+        float y = 304f; // 그 지역에 없는 것은 줄을 비우지 않고 뺌
+        void Count(string name, int n, int all, Color color)
+        {
+            if (all == 0) return;
+            Line($"{name}   {n} / {all}", font, 28, color, 130f, y);
+            y += 44f;
+        }
+        Count("숨은 곳", secret, allSecret, HiddenColor);
+        Count("보물 상자", region.OpenedChests, region.Chests.Length, UIKit.Gold);
+        Count("이름 있는 강적", down, leaders, Foe);
         if (region.Dark != null)
         {
-            Line($"켠 석등   {region.Dark.LitCount} / {region.Dark.FieldCount}", font, 28, new Color(1f, 0.72f, 0.36f), 130f, 436f);
+            Count("켠 석등", region.Dark.LitCount, region.Dark.FieldCount, new Color(1f, 0.72f, 0.36f));
             Legend(new Color(0.4f, 0.55f, 0.8f), "꺼진 석등", 868f);
         }
         Legend(Fire, region.Dark != null ? "화톳불 · 켠 석등" : "화톳불", 700f);
@@ -256,9 +263,12 @@ public class RegionMapScreen : MonoBehaviour
             Mark(at, 16f, new Color(0.7f, 0.6f, 1f));
             Label(l.text, at + Vector2.up * 5f, 18, new Color(0.8f, 0.74f, 1f));
         }
-        RegionMap.Trail cut = land.trails[land.shortcutTrail];
-        Vector2 gate = land.PointOn(cut, land.shortcutAt, out _);
-        if (Seen(gate)) Label(region.DoorOpen ? "지름길" : "닫힌 문", gate, 18, region.DoorOpen ? HiddenColor : Muted);
+        if (land.shortcutTrail >= 0)
+        {
+            RegionMap.Trail cut = land.trails[land.shortcutTrail];
+            Vector2 gate = land.PointOn(cut, land.shortcutAt, out _);
+            if (Seen(gate)) Label(region.DoorOpen ? "지름길" : "닫힌 문", gate, 18, region.DoorOpen ? HiddenColor : Muted);
+        }
 
         Image me = UIKit.Image(sheet, Arrow(), new Color(0.55f, 0.88f, 1f));
         At(me.rectTransform, Flat(region.Player.position), 34f, 34f);

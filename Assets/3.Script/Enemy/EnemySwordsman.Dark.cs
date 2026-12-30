@@ -22,6 +22,7 @@ public partial class EnemySwordsman
         get
         {
             if (state == State.Windup) return Mathf.Clamp01(stateTime / Mathf.Max(WindupTime, 0.01f));
+            if (state == State.BossDashWindup) return Mathf.Clamp01(stateTime / Mathf.Max(dashWindupTime, 0.01f));
             if (state == State.ChargeWindup) return Mathf.Clamp01(stateTime / Mathf.Max(data.ChargeWindup, 0.01f));
             if (state == State.ArcherDraw || state == State.ShamanCast) return Mathf.Clamp01(stateTime / Mathf.Max(data.SkillWindup, 0.01f));
             if (state == State.Charge || swingActive) return 1f;
@@ -32,7 +33,7 @@ public partial class EnemySwordsman
 
     void UpdateDark()
     {
-        if (eyes == null && Darkness.Active && (!IsBoss || IsKeeper)) eyes = DarkEyes.Create(this, animator);
+        if (eyes == null && Darkness.Active && (!IsBoss || IsKeeper || IsBlack)) eyes = DarkEyes.Create(this, animator);
         UpdateEcho();
     }
 
@@ -46,6 +47,7 @@ public partial class EnemySwordsman
     public void Dazzle(Vector3 from, bool strong)
     {
         if (HidesAmongEchoes) Expose();
+        if (IsBlack) BlackDazzled(from);
         if (IsEcho || IsBoss || !IsAlive || state == State.Executed || state == State.Airborne || state == State.Downed || state == State.Charge) return;
         if (!strong && (localTime - dazzledAt < DazzleEvery || Darkness.InLamp(transform.position))) return;
         if (executionDamage > 0f && !vanished) return; // 이름 있는 강적은 흔들리지 않음

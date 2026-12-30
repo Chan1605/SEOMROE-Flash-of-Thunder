@@ -67,7 +67,7 @@ public partial class EnemySwordsman
         phase2 && data.DashCount > 0 && localTime >= dashReady && dist >= data.DashMinDistance && dist <= data.DashMaxDistance;
 
     bool CanBossRain(float dist) =>
-        phase2 && !HasWall && data.RainCount > 0 && localTime >= rainReady && dist >= data.RainMinDistance;
+        phase2 && !HasWall && !IsBlack && data.RainCount > 0 && localTime >= rainReady && dist >= data.RainMinDistance;
 
     // ===== 뇌광 연참 =====
     void StartBossDash()
@@ -85,7 +85,7 @@ public partial class EnemySwordsman
         dashWindupTime = time;
         dashHitDone = false;
         if (animator.HasState(0, ChargeWindupHash)) animator.CrossFadeInFixedTime(ChargeWindupHash, 0.06f, 0, 0f);
-        if (dashLine == null) dashLine = BossLineTelegraph.Create(telegraphMaterial);
+        if (dashLine == null && !rushing) dashLine = BossLineTelegraph.Create(telegraphMaterial);
         AimDash();
         SetState(State.BossDashWindup);
         BossSound(BossSfx.Cue.DashTell);
@@ -113,6 +113,7 @@ public partial class EnemySwordsman
 
         dashFrom = dashPrev = transform.position;
         dashTraveled = 0f;
+        if (rushing) SetBodyVisible(true); // 덮치는 순간 모습이 드러남
         transform.rotation = Quaternion.LookRotation(dashDir, Vector3.up);
         IgnorePlayer(true); // 플레이어 몸을 꿰뚫고 지나감
         if (animator.HasState(0, ChargeRunHash)) animator.CrossFadeInFixedTime(ChargeRunHash, 0.04f, 0, 0f);
@@ -156,6 +157,7 @@ public partial class EnemySwordsman
         BossBolt(dashFrom + Vector3.up * 1.2f, transform.position + Vector3.up * 1.2f, 0.9f, 3); // 보스마다 다른 번개 색 · 지나간 길에 번개
         if (bossCamera != null) bossCamera.Shake(0.12f, 0.15f);
         dashLeft--;
+        if (rushing) { RushLegDone(); return; } // 흑뢰의 칠흑 연참
         if (dashLeft > 0)
         {
             BeginDashWindup(data.DashNextWindup);
@@ -224,6 +226,7 @@ public partial class EnemySwordsman
     void UpdateBossRain(float dt)
     {
         if (HasWall) { UpdateStormCall(dt); return; }
+        if (IsBlack) { UpdateBlackCall(dt); return; }
         moveSpeed = 0f;
         FaceTarget(dt, 1f);
         while (rainLeft > 0 && stateTime >= nextRainAt)
@@ -266,13 +269,15 @@ public partial class EnemySwordsman
     }
 
     // ===== 2페이즈 진입 연출 (포효 동안) =====
+    bool ReddensSky => !IsKeeper && !(IsBlack && act >= LastAct); // 어둠은 Darkness가 맡음
+
     void BeginPhase2Show()
     {
         dashReady = localTime + 2.5f; // 포효 직후 새 패턴이 곧 나옴
         rainReady = localTime + 5f;
         roarStrikeIndex = 0;
         BossSound(BossSfx.Cue.Roar);
-        if (phaseFx != null && !IsKeeper) phaseFx.Enter();
+        if (phaseFx != null && ReddensSky) phaseFx.Enter();
         if (bossCamera == null) return;
         float s = transform.lossyScale.x;
         phaseCinematic = true;
@@ -307,6 +312,7 @@ public partial class EnemySwordsman
         ClearRain();
         ResetWall();
         ResetKeeper();
+        ResetBlack(false);
         Vector3 c = transform.position;
         BossBolt(c + new Vector3(2f, 30f, -1f), c, 1.8f, 4); // 보스마다 다른 번개 색
         BossSound(BossSfx.Cue.Death);

@@ -10,7 +10,7 @@ public class SkyStrike : MonoBehaviour
     const float FoePosture = 60f;
     BossTelegraph marker;
     float radius, delay, time, damage, foeDamage;
-    bool gold;
+    bool gold, black;
 
     public static readonly List<SkyStrike> Falling = new List<SkyStrike>();
     public static event Action<Vector3, float> Landed;
@@ -25,7 +25,7 @@ public class SkyStrike : MonoBehaviour
     // 다른 기술이 떨어뜨린 벼락도 뇌석을 깨움 (낙뢰 부름)
     public static void Announce(Vector3 at, float radius) => Landed?.Invoke(at, radius);
 
-    public static SkyStrike Drop(Vector3 at, float radius, float delay, float damage, float foeDamage, bool gold = false)
+    public static SkyStrike Drop(Vector3 at, float radius, float delay, float damage, float foeDamage, bool gold = false, bool black = false)
     {
         var s = new GameObject("SkyStrike").AddComponent<SkyStrike>();
         s.marker = BossTelegraph.Create(null, radius, at);
@@ -35,6 +35,7 @@ public class SkyStrike : MonoBehaviour
         s.damage = damage;
         s.foeDamage = foeDamage;
         s.gold = gold;
+        s.black = black;
         return s;
     }
 
@@ -55,9 +56,10 @@ public class SkyStrike : MonoBehaviour
         Vector3 at = marker.transform.position;
         Vector2 j = UnityEngine.Random.insideUnitCircle * 4f;
         Vector3 sky = at + new Vector3(j.x, 30f, j.y);
-        if (gold) ThunderBolt3D.StrikeGold(sky, at, 1.5f, 3);
+        if (black) ThunderBolt3D.StrikeDark(sky, at, 1.5f, 3); // 흑뢰
+        else if (gold) ThunderBolt3D.StrikeGold(sky, at, 1.5f, 3);
         else ThunderBolt3D.Strike(sky, at, 1.35f, 3);
-        StealFx.Shock(at + Vector3.up * 0.3f, radius * 1.15f, 0.7f, gold ? StealFx.Gold : StealFx.Blue);
+        StealFx.Shock(at + Vector3.up * 0.3f, radius * 1.15f, 0.7f, black ? StealFx.Foe : gold ? StealFx.Gold : StealFx.Blue);
         AudioClip clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder_01");
         if (clip == null) clip = Resources.Load<AudioClip>("Audio/Boss/boss_thunder");
         if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 0.75f * AudioOptions.SfxVolume);

@@ -42,7 +42,7 @@ public partial class PlayerSteal : MonoBehaviour
     const float BlastDamage = 45f, BlastPerHit = 18f, BlastRadius = 4.2f, RadiusPerHit = 0.4f, BlastLaunch = 1.2f; // 네 번 다 받아도 정예는 버팀
     const int MaxAbsorb = 4;
 
-    enum Phase { None, Rush, Smash, Wave, Brace, Blast, Volley, Blink, Storm }
+    enum Phase { None, Rush, Smash, Wave, Brace, Blast, Volley, Blink, Storm, Thunder }
     // 연속 돌진: 첫 돌진이 끝난 뒤 이 시간 안에 다시 누르면 이어짐
     const float ChainWindow = 1.2f, TrailDelay = 0.28f, TrailStep = 2.4f, TrailStagger = 0.05f;
 
@@ -52,7 +52,8 @@ public partial class PlayerSteal : MonoBehaviour
         public StolenArt art;
         public float readyAt, cooldown = 1f, takenAt;
     }
-    readonly Slot[] slots = { new Slot(), new Slot() };
+    readonly Slot[] slots = { new Slot(), new Slot(), new Slot() }; // 셋째 칸(X)은 흑뢰에게서 빼앗은 기술 전용 (BlackPower)
+    public const int PowerSlot = 2;
     Slot cur, pressed; // 지금 쓰는 칸 · 마지막에 누른 칸
 
     Phase phase;
@@ -85,7 +86,7 @@ public partial class PlayerSteal : MonoBehaviour
     readonly HashSet<IDamageable> hits = new HashSet<IDamageable>();
 
     // ===== 자동 부착 =====
-    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName, TempleMap.SceneName };
+    static readonly string[] Scenes = { SceneTransition.MainScene, "Dungeon", ForestMap.SceneName, GorgeMap.SceneName, TempleMap.SceneName, AltarMap.SceneName };
     static PlayerSteal current;
     static int keyHeldFrame = -9;
     bool carried; // 본편: 씬 이동 · 저장에 이어짐 (RunState)
@@ -134,8 +135,8 @@ public partial class PlayerSteal : MonoBehaviour
         current.Stolen?.Invoke(art); // 화면의 기술 칸이 한 번 튐
     }
 
-    public const int MaxSlots = 2;
-    public int SlotCount => Gear.Has(GearEffect.TwoArts) ? MaxSlots : 1;
+    public const int MaxSlots = 3;
+    public int SlotCount => Gear.Has(GearEffect.TwoArts) ? 2 : 1; // 처형으로 채우는 칸
     public StolenArt Art { get => slots[0].art; private set => slots[0].art = value; }
     public StolenArt ArtIn(int slot) => slots[slot].art;
     public bool IsActive => phase != Phase.None;
@@ -148,9 +149,9 @@ public partial class PlayerSteal : MonoBehaviour
     public event Action<StolenArt> Used; // 기술을 새로 씀 (이어지는 돌진은 빼고)
 
     public static string Name(StolenArt art) => art == StolenArt.Charge ? "돌진 베기" : art == StolenArt.Wave ? "검기" : art == StolenArt.Guard ? "철벽"
-        : art == StolenArt.Arrow ? "쫓는 화살" : art == StolenArt.Blink ? "그림자 베기" : art == StolenArt.Storm ? "낙뢰 부름" : "";
+        : art == StolenArt.Arrow ? "쫓는 화살" : art == StolenArt.Blink ? "그림자 베기" : art == StolenArt.Storm ? "낙뢰 부름" : art == StolenArt.Thunder ? "뇌광 연참" : "";
     static float BaseCooldown(StolenArt art) => art == StolenArt.Charge ? RushCooldown : art == StolenArt.Wave ? WaveCooldown : art == StolenArt.Guard ? GuardCooldown
-        : art == StolenArt.Arrow ? VolleyCooldown : art == StolenArt.Blink ? BlinkCooldown : StormCooldown;
+        : art == StolenArt.Arrow ? VolleyCooldown : art == StolenArt.Blink ? BlinkCooldown : art == StolenArt.Thunder ? ThunderCooldown : StormCooldown;
 
     void Awake()
     {
@@ -276,6 +277,8 @@ public partial class PlayerSteal : MonoBehaviour
         Keyboard kb = Keyboard.current;
         if (kb != null && kb.eKey.wasPressedThisFrame && Time.frameCount - keyHeldFrame > 1) Press(slots[0]); // 상호작용이 먼저
         if (kb != null && SlotCount > 1 && kb.tKey.wasPressedThisFrame) Press(slots[1]);
+        slots[PowerSlot].art = BlackPower.Level >= 2 ? StolenArt.Thunder : StolenArt.None;
+        if (kb != null && kb.xKey.wasPressedThisFrame) Press(slots[PowerSlot]);
 
         if (phase == Phase.None)
         {
@@ -295,6 +298,7 @@ public partial class PlayerSteal : MonoBehaviour
         else if (phase == Phase.Volley) UpdateVolley();
         else if (phase == Phase.Blink) UpdateBlink();
         else if (phase == Phase.Storm) UpdateStorm();
+        else if (phase == Phase.Thunder) UpdateThunder();
         else UpdateWave();
     }
 
@@ -354,6 +358,7 @@ public partial class PlayerSteal : MonoBehaviour
         else if (cur.art == StolenArt.Arrow) StartVolley();
         else if (cur.art == StolenArt.Blink) StartBlink();
         else if (cur.art == StolenArt.Storm) StartStorm();
+        else if (cur.art == StolenArt.Thunder) StartThunder();
         else StartBrace();
         return true;
     }

@@ -40,7 +40,7 @@ public static class GorgeRegionSetup
     // ===== 장소마다 다른 모습 =====
     static void Places()
     {
-        RegionMap map = GorgeMap.Map;
+        RegionMap map = land = GorgeMap.Map;
         Torii("Gate_Entrance", 0, GorgeMap.Gate, 9.5f, 3.4f, false);
         Struct("Forest_StoneLantern", GorgeMap.Gate, 1f, 7f, 0f);
         Struct("Forest_Crate", GorgeMap.Gate, 7f, -3.5f, 20f);
@@ -90,21 +90,23 @@ public static class GorgeRegionSetup
         Swords(GorgeMap.Altar, 12, 15f, 17.5f);
     }
 
+    internal static RegionMap land; // 꽂힌 칼 · 말뚝을 세울 지역 (흑뢰의 제단도 씀)
+
     static Vector2 Around(int spot, float from, float to)
     {
         float a = RangeF(0f, Mathf.PI * 2f);
-        return GorgeMap.Map.spots[spot].at + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * RangeF(from, to);
+        return land.spots[spot].at + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * RangeF(from, to);
     }
 
     // 길 위에는 두지 않음 (안쪽 장식은 충돌이 없어 발에 걸리지 않음)
     static bool OnTrail(Vector2 p)
     {
-        GorgeMap.Map.Edge(p.x, p.y, out _, out float trail);
+        land.Edge(p.x, p.y, out _, out float trail);
         return trail < 0.8f;
     }
 
     // 꽂힌 칼: 날 · 날밑 · 자루. 기운 정도와 깊이가 저마다 다름
-    static void Swords(int spot, int count, float from, float to)
+    internal static void Swords(int spot, int count, float from, float to)
     {
         Material steel = Mat("Iron_Dark"), grip = Mat("Rope_Dark");
         var group = new GameObject("Swords").transform;
@@ -124,7 +126,7 @@ public static class GorgeRegionSetup
     }
 
     // 벼락 맞은 말뚝
-    static void Stakes(int spot, int count, float from, float to)
+    internal static void Stakes(int spot, int count, float from, float to)
     {
         Material burnt = Mat("Charred"), rope = Mat("Straw_Rope");
         var group = new GameObject("Stakes").transform;
@@ -237,7 +239,7 @@ public static class GorgeRegionSetup
     }
 
     // 이끼를 걷어 낸 마른 바위
-    static Material Rock(string name, Color color)
+    internal static Material Rock(string name, Color color)
     {
         string path = ZoneFolder + "Gorge Region/" + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);

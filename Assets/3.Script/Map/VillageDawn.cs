@@ -38,7 +38,7 @@ public class VillageDawn : MonoBehaviour
     public float revealDelay = 0.9f;  // 씬 밝아짐(페이드)이 끝난 뒤
     public float revealTime = 6f;
     public string revealTitle = "흑뢰가 걷혔다";
-    public string revealSub = "산 너머로 새벽이 밝아 온다  ·  산문 포탈 너머로 시련의 터가 열렸다";
+    public string revealSub = "산 너머로 새벽이 밝아 온다  ·  북쪽 산문 너머로 시련의 터가 열렸다";
 
     static bool hooked;
 

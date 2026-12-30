@@ -141,7 +141,7 @@ public static class RegionBuilder
     {
         float e = Read(edge, x, z), h = Read(ground, x, z);
         float n = Mathf.PerlinNoise(x * 0.045f + 7.1f, z * 0.045f + 3.9f);
-        float pond = (new Vector2(x, z) - map.pondCenter).magnitude / map.pondRadius;
+        float pond = map.pondRadius > 0f ? (new Vector2(x, z) - map.pondCenter).magnitude / map.pondRadius : 9f;
         h -= map.pondDepth * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.15f, pond)));
         h += (Mathf.PerlinNoise(x * 0.3f + 50f, z * 0.3f + 9f) - 0.5f) * 0.1f;
         if (e <= 0f) return h;
@@ -323,6 +323,7 @@ public static class RegionBuilder
 
     static void BuildPond()
     {
+        if (map.pondRadius <= 0f) return;
         Vector2 c = map.pondCenter;
         float level = map.Ground(c.x, c.y) - 0.16f;
         var water = new GameObject("Pond");
@@ -510,6 +511,7 @@ public static class RegionBuilder
     // 지름길 문: 골짜기 쪽(뒤, 로컬 -z)에 빗장. 여는 일은 RegionDirector
     static GameObject Door()
     {
+        if (map.shortcutTrail < 0) return null;
         RegionMap.Trail t = map.trails[map.shortcutTrail];
         Vector2 p = map.PointOn(t, map.shortcutAt, out Vector2 f);
         var door = new GameObject("ShortcutDoor").transform;
@@ -903,12 +905,12 @@ public static class RegionBuilder
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player != null) player.SetActive(false);
         Transform block = root.Find("ShortcutDoor/Block");
-        block.gameObject.SetActive(false);
+        if (block != null) block.gameObject.SetActive(false);
         var surface = root.gameObject.AddComponent<NavMeshSurface>();
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         surface.collectObjects = CollectObjects.Children;
         surface.BuildNavMesh();
-        block.gameObject.SetActive(true);
+        if (block != null) block.gameObject.SetActive(true);
         if (player != null) player.SetActive(true);
         string path = plan.data + "/" + plan.prefix + "_NavMesh.asset";
         AssetDatabase.DeleteAsset(path);

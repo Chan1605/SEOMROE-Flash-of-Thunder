@@ -55,6 +55,7 @@ public partial class EnemySwordsman
     void UpdateShadeGone()
     {
         if (IsKeeper) { UpdateKeeperGone(); return; }
+        if (IsBlack) { UpdateBlackGone(); return; }
         if (!omenShown && stateTime >= goneTime - OmenTime)
         {
             omenShown = true;

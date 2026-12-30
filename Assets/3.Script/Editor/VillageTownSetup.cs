@@ -260,6 +260,7 @@ public static class VillageTownSetup
         barrier.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         ScriptableObject nav = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/11.Data/Navigation/Nav_Objective.asset");
         VillageSceneSetup.PortalAt(portals, terrain, gate.position, Vector3.back, barrier, PortalName, ForestMap.SceneName, "산문 숲",
-            VillagePortal.When.AfterTutorial, VillagePortal.When.Never, font, nav);
+            VillagePortal.When.AfterTutorial, VillagePortal.When.OnJourney, font, nav);
+        VillageRoadSetup.Apply(portals);
     }
 }

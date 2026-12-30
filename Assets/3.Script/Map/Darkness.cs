@@ -53,6 +53,13 @@ public class Darkness : MonoBehaviour
         return current;
     }
 
+    // 서서히 걷지 않고 바로 되돌림
+    public static void Cancel()
+    {
+        if (current != null) DestroyImmediate(current.gameObject);
+        current = null;
+    }
+
     // 남은 어둠 (1 캄캄함 ~ 0 원래 밝기)
     public void SetDepth(float value) => target = Mathf.Clamp01(value);
 

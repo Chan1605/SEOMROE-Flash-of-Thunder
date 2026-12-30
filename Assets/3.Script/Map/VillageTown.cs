@@ -59,6 +59,20 @@ public class VillageTown : MonoBehaviour
         thunder = Resources.Load<AudioClip>("Audio/Title/title_thunder_01");
         if (forgeLight != null) lightBase = forgeLight.intensity;
         BuildUi();
+        StartCoroutine(TellRoad());
+    }
+
+    // 새 길이 열릴 때마다 한 번: 다음에 갈 곳을 알림 (새벽 연출이 있는 날은 쉼)
+    IEnumerator TellRoad()
+    {
+        int next = Journey.Next;
+        string flag = "Road" + next;
+        if (next < 0 || RunState.HasFlag(flag) || !VillagePortal.TutorialDone) yield break;
+        yield return new WaitForSeconds(1.2f);
+        while (SceneTransition.Busy || FindAnyObjectByType<VillageDawn>() != null && !RunState.HasFlag(VillageDawn.SeenFlag)) yield return null;
+        RunState.SetFlag(flag);
+        Show(next == 0 ? "흑뢰를 찾아서" : $"{Quests.With(Journey.Place(next), "이", "가")} 열렸다",
+            $"{(next == 0 ? $"남쪽 문 너머 {Journey.Place(0)}부터" : "남쪽 문에서 바로 떠날 수 있다")}  ·  {Quests.With(Journey.Boss(next), "이", "가")} 길을 막고 있다", Good, 6f);
     }
 
     Villager Settle(Villager v)

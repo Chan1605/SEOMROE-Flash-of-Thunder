@@ -89,7 +89,7 @@ public static class Gear
             text = "칼로 벨 때마다 적에게 불씨가 붙는다. (다섯까지) Q를 쓰면 붙은 불씨가 모두 터진다.",
             honed = "불씨가 일곱까지 붙고 더 세게 터진다.",
             awakened = "터진 불씨가 주변 적에게 옮겨붙는다." },
-        new Def { id = GearId.BlackThunder, slot = GearSlot.Sword, name = "흑뢰", source = "흑뢰의 그림자  (협곡 너머)", color = new Color(1f, 0.3f, 0.24f),
+        new Def { id = GearId.BlackThunder, slot = GearSlot.Sword, name = "흑뢰", source = "흑뢰  (흑뢰의 제단)", color = new Color(1f, 0.3f, 0.24f),
             power = 0.25f, effect = GearEffect.BlackBolt, look = "Sword_Black",
             text = "번개가 검붉게 물든다. Q로 벤 자리에 검은 낙뢰가 한 번 더 떨어진다.",
             honed = "검은 낙뢰가 더 크고 아프게 떨어진다.",
@@ -170,7 +170,7 @@ public static class Gear
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetOnPlay()
     {
-        Active = false;
+        Active = lent = false;
         Changed = null;
         owned.Clear();
         unseen.Clear();
@@ -290,9 +290,18 @@ public static class Gear
     }
 
     // ===== 전투 코드가 묻는 것 =====
+    static bool lent; // 흑뢰에게서 빼앗은 번개 (BlackPower)
+    public static void Lend(bool on)
+    {
+        if (lent == on) return;
+        lent = on;
+        Changed?.Invoke();
+    }
+
     public static bool Has(GearEffect effect)
     {
         if (!Active) return false;
+        if (lent && effect == GearEffect.BlackBolt) return true;
         foreach (Def d in worn) if (d != null && d.effect == effect) return true;
         return false;
     }
