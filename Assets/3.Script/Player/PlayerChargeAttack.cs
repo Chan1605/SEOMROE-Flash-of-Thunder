@@ -76,6 +76,7 @@ public class PlayerChargeAttack : MonoBehaviour
     enum DashPhase { None, Dashing, Finishing }
     DashPhase dashPhase;
     Vector3 dashStart, dashEnd;
+    readonly GroundPath path = new GroundPath();
     float dashTimer;
     int dashLevel;
     bool cutApplied;
@@ -381,7 +382,8 @@ public class PlayerChargeAttack : MonoBehaviour
                 end = start + forward * (to.magnitude + behindDistance);
             }
         }
-        end = ClampByObstacles(start, end);
+        path.Set(start, end, ClampByObstacles, true); // [변경] 비탈에서도 땅을 따라감
+        end = path.To;
         transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
 
         CollectPathTargets(start, end);
@@ -415,7 +417,7 @@ public class PlayerChargeAttack : MonoBehaviour
         if (dashPhase == DashPhase.Dashing)
         {
             float t = Mathf.Clamp01(dashTimer / dashDuration);
-            transform.position = Vector3.Lerp(dashStart, dashEnd, 1f - (1f - t) * (1f - t));
+            transform.position = path.At(1f - (1f - t) * (1f - t));
             if (t < 1f) return;
 
             if (controller != null) controller.enabled = true;

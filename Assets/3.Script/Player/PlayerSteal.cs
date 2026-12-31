@@ -463,13 +463,20 @@ public partial class PlayerSteal : MonoBehaviour
         return best;
     }
 
+    // 이동 기술(돌진 베기 · 그림자 베기 · 뇌광 연참)이 갈 길: from에서 땅을 따라감
+    readonly GroundPath path = new GroundPath();
+    void SetPath(Vector3 goal)
+    {
+        path.Set(from, goal, charge.ClampByObstacles, false);
+        to = path.To;
+    }
+
     // --- 돌진 베기 ---
     void StartRush()
     {
         phase = Phase.Rush;
         from = transform.position;
-        to = charge.ClampByObstacles(from, from + direction * RushDistance);
-        to.y = StealFx.Ground(to, out _).y; // 비탈에서도 땅을 따라감
+        SetPath(from + direction * RushDistance);
         health.SetInvulnerable(RushTime + 0.35f);
         controller.enabled = false; // 적을 통과
         animator.CrossFadeInFixedTime(RushHash, 0.03f, 0, 0f);
@@ -484,7 +491,7 @@ public partial class PlayerSteal : MonoBehaviour
     {
         float t = Mathf.Clamp01(timer / RushTime);
         Vector3 before = transform.position;
-        transform.position = Vector3.Lerp(from, to, 1f - (1f - t) * (1f - t));
+        transform.position = path.At(1f - (1f - t) * (1f - t));
         int count = Physics.OverlapCapsuleNonAlloc(before + Vector3.up, transform.position + Vector3.up + direction * 0.6f, RushRadius, buffer, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {

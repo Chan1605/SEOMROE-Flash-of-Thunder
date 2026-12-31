@@ -61,7 +61,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     int chargeLevel;
     float spent; // 이번 Q에 쓴 뇌기 (섬광이 돌려줄 한도)
     int dashCount;
-    Vector3 dashStart, dashEnd;
+    readonly GroundPath path = new GroundPath();
     float dashTimer;
     float windowTimer;
     float finishTimer;
@@ -312,15 +312,14 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
             end = start + Flat(fallbackDir).normalized * data.WhiffDistance;
         }
 
-        end = ClampByObstacles(start, end);
+        path.Set(start, end, ClampByObstacles, true); // [변경] 비탈에서도 땅을 따라감
+        end = path.To;
 
         Vector3 dashDir = Flat(end - start);
         if (dashDir.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(dashDir.normalized, Vector3.up);
 
         CollectPathHits(start, end);
 
-        dashStart = start;
-        dashEnd = end;
         dashTimer = 0f;
         dashCount++;
         ArmPass(target, start, end); // 대상 옆을 지나는 순간 슬로 (PlayerSkill.PassSlow.cs)
@@ -345,7 +344,7 @@ public partial class PlayerSkill : MonoBehaviour // 발도 자세는 PlayerSkill
     {
         dashTimer += PassDashDelta(dt); // 지나가는 순간엔 돌진 진행을 늦춤
         float t = Mathf.Clamp01(dashTimer / data.DashDuration);
-        transform.position = Vector3.Lerp(dashStart, dashEnd, t);
+        transform.position = path.At(t);
 
         if (t < 1f) return;
 

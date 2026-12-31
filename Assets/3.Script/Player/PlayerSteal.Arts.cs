@@ -90,10 +90,9 @@ public partial class PlayerSteal
             Vector3 through = Flat(e.transform.position - from);
             through = through.sqrMagnitude > 0.01f ? through.normalized : direction;
             direction = Quaternion.Euler(0f, shots % 2 == 0 ? 14f : -14f, 0f) * through; // 지나온 길이 겹치지 않게 살짝 비껴감
-            to = charge.ClampByObstacles(from, e.transform.position + direction * HopPast);
+            SetPath(e.transform.position + direction * HopPast);
         }
-        else to = charge.ClampByObstacles(from, from + direction * (prey.Count == 0 ? 6f : 2f));
-        to.y = StealFx.Ground(to, out _).y;
+        else SetPath(from + direction * (prey.Count == 0 ? 6f : 2f));
         transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
         animator.CrossFadeInFixedTime(shots % 2 == 0 ? RushHash : SmashHash, 0.02f, 0, 0f);
         if (afterimage != null) afterimage.Spawn(GhostColor);
@@ -107,7 +106,7 @@ public partial class PlayerSteal
         float t = Mathf.Clamp01((timer - shots * HopTime) / (HopTime * 0.75f));
         if (shots < Mathf.Max(1, prey.Count))
         {
-            transform.position = Vector3.Lerp(from, to, 1f - (1f - t) * (1f - t));
+            transform.position = path.At(1f - (1f - t) * (1f - t));
             if (!struck && t >= 0.5f)
             {
                 struck = true;
@@ -178,8 +177,7 @@ public partial class PlayerSteal
         if (aim.sqrMagnitude > 0.04f) direction = aim.normalized;
         else if (shots > 0) direction = -direction;
         if (prey.Count > 0) direction = Quaternion.Euler(0f, shots == 0 ? 0f : shots == 1 ? 11f : -11f, 0f) * direction; // 지나온 길과 엇갈리게
-        to = charge.ClampByObstacles(from, from + direction * far);
-        to.y = StealFx.Ground(to, out _).y;
+        SetPath(from + direction * far);
         transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
         animator.CrossFadeInFixedTime(shots % 2 == 0 ? RushHash : SmashHash, 0.02f, 0, 0f);
         if (afterimage != null) afterimage.Emit(LegTime, GhostColor);
@@ -201,7 +199,7 @@ public partial class PlayerSteal
         {
             float t = Mathf.Clamp01((timer - shots * step) / LegTime);
             Vector3 before = transform.position;
-            transform.position = Vector3.Lerp(from, to, t);
+            transform.position = path.At(t);
             bolting = true;
             int count = Physics.OverlapCapsuleNonAlloc(before + Vector3.up, transform.position + Vector3.up, LegWidth, buffer, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
