@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 // ESC 설정 패널: 왼쪽 분류(DISPLAY·GAMEPLAY·GRAPHICS·AUDIO), 오른쪽 항목, 아래 Back · Apply/Restore Defaults
@@ -67,7 +66,7 @@ public class SettingsMenu : MonoBehaviour
         pillOutlineSprite = MakePill(64, 32, 2f);
         gradientSprite = MakeGradient(256);
         brushSprite = UIKit.BrushStroke(512, 96);
-        EnsureEventSystem();
+        UIKit.EnsureEventSystem();
         Build();
         root.SetActive(false);
     }
@@ -658,13 +657,6 @@ public class SettingsMenu : MonoBehaviour
         var entry = new EventTrigger.Entry { eventID = type };
         entry.callback.AddListener(_ => action());
         trigger.triggers.Add(entry);
-    }
-
-    static void EnsureEventSystem()
-    {
-        if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
-        var go = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-        DontDestroyOnLoad(go);
     }
 
     // ===== 코드로 만드는 스프라이트 (기본 UI 스프라이트는 빌드에서 못 불러와서) =====

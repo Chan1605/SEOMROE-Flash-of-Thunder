@@ -596,6 +596,7 @@ public static class MapDressing
         Debug.Log($"[Dressing] 마을 꾸미기 · 민가 {houses.Length} · 소품 {count} → 저장 완료");
     }
 
+    const float StoneTop = 0.3f; // 디딤돌이 땅 위로 나오는 높이 한도
     // 돌길 조각을 from → to 사이에 2.4m 간격으로 (연못 자리는 건너뜀)
     static void Road(ZoneTheme theme, GameObject[] roads, Transform root, System.Random rng, Vector3 from, Vector3 to)
     {
@@ -606,7 +607,9 @@ public static class MapDressing
         {
             Vector3 p = from + n * k + side * ((float)rng.NextDouble() - 0.5f) * 0.8f;
             if (InPond(theme, p - theme.origin, 0.5f)) continue;
-            Place(roads[rng.Next(roads.Length)], root, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward, 2.6f, 0.08f, true); // 통과하지 않게 충돌 유지
+            Transform stone = Place(roads[rng.Next(roads.Length)], root, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward, 2.6f, 0.08f, true); // 통과하지 않게 충돌 유지
+            float top = stone.GetComponentsInChildren<Renderer>().Max(r => r.bounds.max.y) - GroundY(p);
+            if (top > StoneTop) stone.position += Vector3.down * (top - StoneTop); // [변경] 높은 돌은 더 묻어 걸리지 않고 밟고 지나가게
         }
     }
 
@@ -871,7 +874,7 @@ public static class MapDressing
                 Bounds b = rs[0].bounds;
                 foreach (Renderer r in rs) b.Encapsulate(r.bounds);
                 float source = byHeight ? b.size.y : Mathf.Max(b.size.x, b.size.y, b.size.z);
-                if (source > 0.001f) go.transform.localScale = Vector3.one * (size / source);
+                if (source > 0.001f) go.transform.localScale *= size / source; // [변경] 잰 크기에 원래 배율이 들어 있으므로 곱함 (배율 0.5인 디딤돌이 두 배로 커졌음)
             }
         }
         pos.y = GroundY(pos) - sink;

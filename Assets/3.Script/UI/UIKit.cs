@@ -87,11 +87,11 @@ public static class UIKit
         return button;
     }
 
+    // [변경] 씬과 함께 사라지게 둠: 계속 남기면 이벤트 시스템이 따로 있는 타이틀로 돌아왔을 때 둘이 됨. 메뉴마다 열리기 전에 이걸 부르므로 다음 씬에서 새로 생김
     public static void EnsureEventSystem()
     {
         if (EventSystem.current != null || UnityEngine.Object.FindAnyObjectByType<EventSystem>() != null) return;
-        var go = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-        UnityEngine.Object.DontDestroyOnLoad(go);
+        new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
     }
 
     // ===== 코드로 만드는 스프라이트 =====

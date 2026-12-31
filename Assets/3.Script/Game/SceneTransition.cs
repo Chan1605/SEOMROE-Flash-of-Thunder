@@ -65,6 +65,7 @@ public class SceneTransition : MonoBehaviour
         // [변경] 떠나는 사이 이전 씬의 열린 메뉴가 다시 멈춰 둔 시간을 도착한 씬에서 확실히 풂 (ESC → VILLAGE 뒤 캐릭터가 안 움직이던 문제)
         if (GamePause.IsPaused) GamePause.Set(false);
         Time.timeScale = 1f;
+        yield return FxWarmup.Run(); // [변경] 검은 화면 뒤에서 효과와 소리를 미리 준비 (첫 전투에서 끊기지 않게)
 
         yield return Fade(1f, 0f, FadeIn);
         current = null;
